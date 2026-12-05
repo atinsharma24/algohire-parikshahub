@@ -1,0 +1,12 @@
+CREATE TABLE roster(candidate_id text PRIMARY KEY,shift text NOT NULL,dob date NOT NULL,allocation_id text NOT NULL);
+CREATE TABLE upload_sessions(id text PRIMARY KEY,hub text NOT NULL,manifest jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE sheets(id text PRIMARY KEY,candidate_id text NOT NULL,shift text NOT NULL,digest text NOT NULL,object_key text NOT NULL,answers jsonb,state text NOT NULL CHECK(state IN ('accepted','ready','quarantined')),UNIQUE(candidate_id,shift));
+CREATE TABLE upload_receipts(session_id text NOT NULL REFERENCES upload_sessions(id),sheet_id text NOT NULL REFERENCES sheets(id),PRIMARY KEY(session_id,sheet_id));
+CREATE TABLE sheet_conflicts(id uuid PRIMARY KEY,sheet_id text NOT NULL,digest text NOT NULL,session_id text NOT NULL,reason text NOT NULL,UNIQUE(sheet_id,digest));
+CREATE TABLE answer_keys(version integer PRIMARY KEY,content jsonb NOT NULL,reason text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TRIGGER key_immutable BEFORE UPDATE OR DELETE ON answer_keys FOR EACH ROW EXECUTE FUNCTION immutable_record();
+CREATE TABLE workflows(id uuid PRIMARY KEY,key_version integer NOT NULL UNIQUE REFERENCES answer_keys(version),state text NOT NULL CHECK(state IN ('scoring','blocked','ready')),expected jsonb NOT NULL,reason text NOT NULL,trace_id text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE scores(workflow_id uuid NOT NULL REFERENCES workflows(id),sheet_id text NOT NULL REFERENCES sheets(id),image_digest text NOT NULL,key_version integer NOT NULL REFERENCES answer_keys(version),answer_version integer NOT NULL DEFAULT 1,scorer_version text NOT NULL DEFAULT 'quarters-v1',quarters integer NOT NULL,wrong integer NOT NULL,outcomes jsonb NOT NULL,PRIMARY KEY(workflow_id,sheet_id));
+CREATE TRIGGER score_immutable BEFORE UPDATE OR DELETE ON scores FOR EACH ROW EXECUTE FUNCTION immutable_record();
+CREATE TABLE normalisations(workflow_id uuid PRIMARY KEY REFERENCES workflows(id),parameters jsonb NOT NULL,results jsonb NOT NULL,digest text NOT NULL);
+CREATE TRIGGER normalisation_immutable BEFORE UPDATE OR DELETE ON normalisations FOR EACH ROW EXECUTE FUNCTION immutable_record();

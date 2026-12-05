@@ -1,0 +1,284 @@
+openapi: 3.1.0
+info:
+  title: ParikshaHub local interfaces
+  version: 0.2.0
+  description: Synthetic local fixtures only. Choose the owning server for each tagged operation. No publication or department endpoint is implemented.
+servers:
+  - url: http://localhost:3001
+    description: Admissions
+  - url: http://localhost:3002
+    description: Credentials
+  - url: http://localhost:3003
+    description: Assessment
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Owner database readiness
+      security: []
+      responses:
+        '200': {description: Ready}
+  /me:
+    get:
+      tags: [admissions]
+      summary: Authenticated synthetic candidate identity
+      responses:
+        '200': {description: Candidate ID}
+        '401': {description: Invalid token}
+  /payments:
+    post:
+      tags: [admissions]
+      summary: Create/retry the same candidate exam-fee obligation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                timeout: {type: boolean, description: Provider accepts then drops the response}
+      responses:
+        '200': {description: pending, paid, review or waived}
+  /payments/callback:
+    post:
+      tags: [admissions]
+      summary: Internal authenticated provider observation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, status, eventId, amount, currency]
+              properties:
+                key: {type: string}
+                status: {enum: [success, pending, conflict]}
+                eventId: {type: string, format: uuid}
+                amount: {const: 50000}
+                currency: {const: INR}
+      responses:
+        '200': {description: Current monotonic payment state}
+        '404': {description: Unknown obligation}
+  /payments/reconcile:
+    post:
+      tags: [admissions]
+      summary: Internal query reconciliation of pending obligations; review is not cleared
+      responses:
+        '200': {description: Number checked}
+  /allocate:
+    post:
+      tags: [admissions]
+      summary: Admin requests one durable frozen-cohort allocation job
+      responses:
+        '202': {description: Job ID or null for idempotent repeat}
+  /card:
+    get:
+      tags: [credentials]
+      summary: Candidate's own current card or queue status
+      parameters:
+        - in: query
+          name: download
+          schema: {type: string, enum: ['true']}
+      responses:
+        '200':
+          description: Card metadata or private PDF
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+            application/json:
+              schema: {type: object}
+        '202': {description: Awaiting allocation or generation}
+        '401': {description: Invalid token}
+  /qr/{id}:
+    get:
+      tags: [credentials]
+      summary: Minimal public online validity; no personal details
+      security: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: Object with boolean valid}
+  /uploads:
+    post:
+      tags: [assessment]
+      summary: Internal scanning hub creates an immutable resumable batch manifest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, hub, manifest]
+              properties:
+                sessionId: {type: string, maxLength: 100}
+                hub: {type: string, maxLength: 100}
+                manifest:
+                  type: array
+                  minItems: 1
+                  maxItems: 10000
+                  items: {$ref: '#/components/schemas/SheetManifest'}
+      responses:
+        '200': {description: Manifest persisted or identical retry}
+        '409': {description: Session ID has different immutable manifest}
+  /uploads/{session}:
+    get:
+      tags: [assessment]
+      summary: Internal hub resumes using durable missing-image identities
+      parameters:
+        - {$ref: '#/components/parameters/session'}
+      responses:
+        '200': {description: missing manifest entries and received count}
+        '404': {description: Unknown session}
+  /uploads/{session}/{sheet}:
+    put:
+      tags: [assessment]
+      summary: Internal verified image upload; retries are whole-image, not multipart
+      parameters:
+        - {$ref: '#/components/parameters/session'}
+        - in: path
+          name: sheet
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200': {description: Durable metadata/receipt/job acknowledgement after object write}
+        '409': {description: Logical identity/hash conflict, association mismatch or frozen cohort}
+        '422': {description: Digest mismatch}
+  /keys:
+    post:
+      tags: [assessment]
+      summary: Admin creates immutable key data for every shift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, content, reason]
+              properties:
+                version: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 1}
+                content:
+                  type: object
+                  additionalProperties:
+                    type: array
+                    minItems: 4
+                    maxItems: 150
+                    items:
+                      type: object
+                      required: [accepted, dropped]
+                      properties:
+                        accepted:
+                          type: array
+                          items: {enum: [A, B, C, D]}
+                        dropped: {type: boolean}
+      responses:
+        '201': {description: Key version persisted or identical retry}
+        '409': {description: Immutable key conflict}
+  /workflows:
+    post:
+      tags: [assessment]
+      summary: Admin freezes expected roster and durably queues scoring plus normalization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keyVersion, reason]
+              properties:
+                keyVersion: {type: integer}
+                reason: {type: string, minLength: 1}
+      responses:
+        '202': {description: Persistent workflow including immutable expected identities}
+        '409': {description: Missing roster or shift key}
+  /workflows/{id}:
+    get:
+      tags: [assessment]
+      summary: Admin workflow, immutable scores and normalization; never a public result route
+      parameters:
+        - {$ref: '#/components/parameters/workflow'}
+      responses:
+        '200': {description: State, expected manifest, score provenance, normalization parameters/results}
+        '404': {description: Unknown workflow}
+  /workflows/{id}/resume:
+    post:
+      tags: [assessment]
+      summary: Admin retries dead score/normalization jobs after a prerequisite is resolved
+      parameters:
+        - {$ref: '#/components/parameters/workflow'}
+      responses:
+        '200': {description: Resumed; immutable completed scores retained}
+  /admin/state:
+    get:
+      summary: Admin owner-local domain snapshot for the scenario runner
+      responses:
+        '200': {description: Admissions payments/allocations/runs; credentials active cards; assessment roster/sheets/conflicts/workflows}
+  /admin/jobs:
+    get:
+      summary: Admin owner-local durable jobs, alerts and fault cut evidence
+      responses:
+        '200': {description: jobs, alerts, faults}
+  /admin/faults:
+    post:
+      summary: Admin arms one local worker SIGKILL at a durable named cut point
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, point, remaining]
+              properties:
+                kind: {enum: [card, score, ingest, allocate]}
+                point: {enum: [afterUpload, afterRead, afterCompute, afterCommit]}
+                remaining: {type: integer, minimum: 0, maximum: 1}
+      responses:
+        '200': {description: Armed status; only matching implemented cut points trigger}
+  /admin/clock:
+    post:
+      summary: Admin freezes/unfreezes owner-local business clock; operational leases unaffected
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [at]
+              properties:
+                at: {type: [string, 'null'], format: date-time}
+      responses:
+        '200': {description: Configured time; publication not yet implemented}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Synthetic demo-token-N, local-admin for admin, local-internal for callbacks/hub; no production identity claim
+  parameters:
+    session:
+      in: path
+      name: session
+      required: true
+      schema: {type: string}
+    workflow:
+      in: path
+      name: id
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    SheetManifest:
+      type: object
+      required: [sheetId, candidateId, shift, sha256]
+      properties:
+        sheetId: {type: string, description: 'exam-2026-{candidateId}-{shift}'}
+        candidateId: {type: string}
+        shift: {type: string}
+        sha256: {type: string, pattern: '^[a-f0-9]{64}$'}

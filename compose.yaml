@@ -1,0 +1,135 @@
+x-app: &app
+  build: .
+  image: parikshahub-local:dev
+  restart: unless-stopped
+  environment: &env
+    AMQP_URL: amqp://local:local-broker@rabbitmq
+    S3_URL: http://minio:9000
+    REDIS_URL: redis://redis:6379
+    ADMISSIONS_URL: http://admissions:3001
+    GATEWAY_URL: http://simulator:3010
+  depends_on:
+    postgres: {condition: service_healthy}
+    rabbitmq: {condition: service_healthy}
+    minio: {condition: service_healthy}
+    redis: {condition: service_healthy}
+x-admissions: &admissions
+  <<: *app
+  environment: &admission-env
+    <<: *env
+    OWNER: admissions
+    DATABASE_URL: postgres://admissions:local-admissions@postgres:5432/admissions
+x-assessment: &assessment
+  <<: *app
+  environment: &assessment-env
+    <<: *env
+    OWNER: assessment
+    PORT: 3003
+    DATABASE_URL: postgres://assessment:local-assessment@postgres:5432/assessment
+x-credentials: &credentials
+  <<: *app
+  environment: &credential-env
+    <<: *env
+    OWNER: credentials
+    DATABASE_URL: postgres://credentials:local-credentials@postgres:5432/credentials
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment: {POSTGRES_PASSWORD: local-postgres}
+    volumes: ["pg:/var/lib/postgresql/data", "./infra/init.sql:/docker-entrypoint-initdb.d/001.sql:ro"]
+    healthcheck: {test: [CMD-SHELL, "pg_isready -U postgres"], interval: 2s, timeout: 3s, retries: 40}
+  rabbitmq:
+    image: rabbitmq:4-management-alpine@sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089
+    environment: {RABBITMQ_DEFAULT_USER: local, RABBITMQ_DEFAULT_PASS: local-broker}
+    volumes: ["rabbit:/var/lib/rabbitmq"]
+    healthcheck: {test: [CMD, rabbitmq-diagnostics, -q, ping], interval: 5s, timeout: 5s, retries: 40}
+  redis:
+    image: redis:7-alpine@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99
+    healthcheck: {test: [CMD, redis-cli, ping], interval: 2s, timeout: 3s, retries: 40}
+  minio:
+    build: .
+    image: parikshahub-local:dev
+    command: sh -c 'mkdir -p /objects && node scripts/object-store.cjs'
+    volumes: ["objects:/objects"]
+    healthcheck: {test: [CMD, node, -e, "fetch('http://localhost:9000/health').then(()=>process.exit(0)).catch(()=>process.exit(1))"], interval: 3s, timeout: 3s, retries: 40}
+  admissions:
+    <<: *admissions
+    command: sh -c 'npm run migrate && npm run seed && npm start'
+    ports: ["127.0.0.1:3001:3001"]
+    healthcheck: {test: [CMD, node, -e, "fetch('http://localhost:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 3s, timeout: 3s, retries: 40}
+  outbox-relay:
+    <<: *admissions
+    environment: {<<: *admission-env, MODE: relay}
+    command: sh -c 'npm run migrate && npm start'
+  credentials:
+    <<: *credentials
+    environment: {<<: *credential-env, PORT: 3002}
+    command: sh -c 'npm run migrate && npm start'
+    ports: ["127.0.0.1:3002:3002"]
+    healthcheck: {test: [CMD, node, -e, "fetch('http://localhost:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 3s, timeout: 3s, retries: 40}
+  credential-consumer:
+    <<: *credentials
+    environment: {<<: *credential-env, MODE: consumer}
+    command: sh -c 'npm run migrate && npm start'
+  card-worker:
+    <<: *credentials
+    environment: {<<: *credential-env, MODE: cards}
+    command: sh -c 'npm run migrate && npm start'
+  assessment:
+    <<: *assessment
+    command: sh -c 'npm run migrate && npm start'
+    ports: ["127.0.0.1:3003:3003"]
+    healthcheck: {test: [CMD, node, -e, "fetch('http://localhost:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 3s, timeout: 3s, retries: 40}
+  allocation-worker:
+    <<: *admissions
+    environment: {<<: *admission-env, MODE: allocation}
+    command: sh -c 'npm run migrate && npm start'
+  admissions-consumer:
+    <<: *admissions
+    environment: {<<: *admission-env, MODE: consumer}
+    command: sh -c 'npm run migrate && npm start'
+  credential-relay:
+    <<: *credentials
+    environment: {<<: *credential-env, MODE: relay}
+    command: sh -c 'npm run migrate && npm start'
+  assessment-relay:
+    <<: *assessment
+    environment: {<<: *assessment-env, MODE: relay}
+    command: sh -c 'npm run migrate && npm start'
+  assessment-consumer:
+    <<: *assessment
+    environment: {<<: *assessment-env, MODE: consumer}
+    command: sh -c 'npm run migrate && npm start'
+  ingest-worker:
+    <<: *assessment
+    environment: {<<: *assessment-env, MODE: ingest}
+    command: sh -c 'npm run migrate && npm start'
+  score-worker:
+    <<: *assessment
+    environment: {<<: *assessment-env, MODE: score}
+    command: sh -c 'npm run migrate && npm start'
+  normalise-worker:
+    <<: *assessment
+    environment: {<<: *assessment-env, MODE: normalise}
+    command: sh -c 'npm run migrate && npm start'
+  simulator:
+    <<: *app
+    environment:
+      <<: *env
+      OWNER: simulator
+      DATABASE_URL: postgres://simulator:local-simulator@postgres:5432/simulator
+    command: sh -c 'npm run migrate && npm start'
+  web:
+    <<: *app
+    command: npm run web
+    ports: ["127.0.0.1:5173:5173"]
+  tools:
+    <<: *app
+    profiles: [tools]
+    restart: "no"
+    command: npm test
+    environment: {<<: *admission-env, CREDENTIALS_URL: "http://credentials:3002", ASSESSMENT_URL: "http://assessment:3003"}
+volumes:
+  pg:
+  rabbit:
+  objects:

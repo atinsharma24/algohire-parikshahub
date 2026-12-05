@@ -1,0 +1,1 @@
+{"type":"pure-allocation-benchmark","candidates":10000,"slots":10000,"elapsedMs":18.517957999999993,"candidatesPerSecond":540016.3452147371,"heapUsedBytes":17677240,"note":"Synthetic feasible pure planner fixture; not DB/end-to-end or result lookup load evidence"}

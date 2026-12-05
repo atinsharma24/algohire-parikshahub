@@ -1,0 +1,11 @@
+.assessment/
+node_modules/
+.env
+dist/
+.npm-cache/
+.local-pg/
+coverage/
+
+# Local supervisor handoff and raw machine paths; never publish these.
+ACTION_REQUIRED.md
+docs/evidence/*.log

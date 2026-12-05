@@ -1,0 +1,10 @@
+.git
+.assessment
+node_modules
+.npm-cache
+.local-pg
+.env
+dist
+
+ACTION_REQUIRED.md
+docs/evidence/*.log
