@@ -20,6 +20,7 @@ import CandidatePortal, {
   uploadCandidatePhoto,
   type PendingPhotoUpload,
 } from '../web/src/CandidatePortal.tsx';
+import { networkErrorMessage } from '../web/src/network-error.ts';
 
 function makePngHeader(width: number, height: number, interlace = 0, totalBytes = 64): Uint8Array {
   const bytes = new Uint8Array(Math.max(33, totalBytes));
@@ -91,6 +92,15 @@ test('fetchCandidateIdentity sends bearer token and handles 200 and 401', async 
     () => fetchCandidateIdentity('bad-token', undefined, failFetch),
     (err: unknown) => err instanceof ApiRequestError && err.status === 401
   );
+});
+
+test('network errors show retry guidance without replacing HTTP or other errors', () => {
+  for (const detail of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']) {
+    assert.equal(networkErrorMessage(new TypeError(detail)), 'Could not reach the server. Check your connection and try again.');
+  }
+  assert.equal(networkErrorMessage(new ApiRequestError(503, 'Failed to fetch')), undefined);
+  assert.equal(networkErrorMessage(new DOMException('Aborted', 'AbortError')), undefined);
+  assert.equal(networkErrorMessage(new TypeError('Unexpected payload')), undefined);
 });
 
 test('submitExamPayment posts {} deliberately and handles pending, paid, review, and waived', async () => {

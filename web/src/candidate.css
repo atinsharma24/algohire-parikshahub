@@ -613,3 +613,11 @@
   color: var(--cp-danger-fg);
   font-weight: 500;
 }
+
+@media (max-width: 360px) {
+  .cp-shell .cp-token-row,
+  .cp-shell .cp-card-header,
+  .cp-shell .cp-card-actions {
+    flex-direction: column;
+  }
+}

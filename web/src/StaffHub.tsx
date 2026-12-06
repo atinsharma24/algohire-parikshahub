@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { networkErrorMessage } from './network-error.ts';
 import {
   acceptedRecipients, api, isRecord, parseManifest, readUploadStatus, sha256File,
   StaffApiError, uploadPath, type JsonRecord, type UploadEntry, type UploadStatus,
@@ -14,7 +15,7 @@ function field(value: unknown, key: string): unknown {
 }
 
 function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return networkErrorMessage(error) ?? (error instanceof Error ? error.message : String(error));
 }
 
 function text(value: unknown, fallback = '-'): string {
@@ -341,11 +342,11 @@ export default function StaffHub() {
           <p>Staff and scanning operations</p>
         </div>
         <div className="sh-token-grid">
-          <label>Admin / internal token
-            <input type="password" value={adminToken} onChange={event => changeAdminToken(event.target.value)} placeholder="Synthetic admin token" autoComplete="off" />
+          <label htmlFor="staff-admin-token">Admin / internal token
+            <input id="staff-admin-token" name="adminToken" type="password" value={adminToken} onChange={event => changeAdminToken(event.target.value)} placeholder="Synthetic admin token" autoComplete="off" />
           </label>
-          <label>Hub upload token
-            <input type="password" value={hubToken} onChange={event => { clearUpload(); setHubToken(event.target.value); }} placeholder="Synthetic internal token" autoComplete="off" />
+          <label htmlFor="staff-hub-token">Hub upload token
+            <input id="staff-hub-token" name="hubToken" type="password" value={hubToken} onChange={event => { clearUpload(); setHubToken(event.target.value); }} placeholder="Synthetic internal token" autoComplete="off" />
           </label>
         </div>
       </header>
@@ -479,11 +480,11 @@ export default function StaffHub() {
           <div className="sh-toolbar"><div><h1>Hub upload</h1><p>Register a board-issued manifest, verify the exact image digest, then upload</p></div></div>
           <Panel title="Upload manifest">
             <div className="sh-form-grid">
-              <label>Session ID<input value={sessionId} onChange={event => { clearUpload(); setSessionId(event.target.value); }} placeholder="Board session ID" /></label>
-              <label>Hub<input value={hub} onChange={event => setHub(event.target.value)} placeholder="Hub identifier" /></label>
+              <label htmlFor="staff-session-id">Session ID<input id="staff-session-id" name="sessionId" value={sessionId} onChange={event => { clearUpload(); setSessionId(event.target.value); }} placeholder="Board session ID" /></label>
+              <label htmlFor="staff-hub">Hub<input id="staff-hub" name="hub" value={hub} onChange={event => setHub(event.target.value)} placeholder="Hub identifier" /></label>
             </div>
-            <label className="sh-manifest-label">Manifest JSON
-              <textarea value={manifestText} onChange={event => setManifestText(event.target.value)} spellCheck={false} rows={8} />
+            <label className="sh-manifest-label" htmlFor="staff-manifest">Manifest JSON
+              <textarea id="staff-manifest" name="manifest" value={manifestText} onChange={event => setManifestText(event.target.value)} spellCheck={false} rows={8} />
             </label>
             <div className="sh-actions">
               <button className="sh-button" onClick={() => void loadUploadStatus(true)} disabled={uploadLoading || !hubToken}>Register manifest</button>
@@ -506,7 +507,7 @@ export default function StaffHub() {
                   {missing.map(entry => (
                     <div className="sh-upload-row" key={entry.sheetId}>
                       <div><strong>{entry.sheetId}</strong><span>{entry.candidateId} / shift {entry.shift}</span><span>SHA-256 {entry.sha256}</span></div>
-                      <input aria-label={`Image for ${entry.sheetId}`} type="file" disabled={uploadLoading} onChange={event => {
+                      <input id={`staff-sheet-image-${entry.sheetId}`} name={`sheetImage-${entry.sheetId}`} aria-label={`Image for ${entry.sheetId}`} type="file" disabled={uploadLoading} onChange={event => {
                         const file = event.target.files?.[0];
                         setMissingFiles(previous => ({ ...previous, [entry.sheetId]: file }));
                       }} />
@@ -528,7 +529,7 @@ export default function StaffHub() {
           <div className="sh-toolbar"><div><h1>Delivery evidence</h1><p>Provider acceptance is separate from candidate confirmation</p></div></div>
           <Panel title="Release revision">
             <div className="sh-inline-form">
-              <label>Revision<input inputMode="numeric" value={revision} onChange={event => { clearDelivery(); setRevision(event.target.value); }} placeholder="1" /></label>
+              <label htmlFor="staff-revision">Revision<input id="staff-revision" name="revision" inputMode="numeric" value={revision} onChange={event => { clearDelivery(); setRevision(event.target.value); }} placeholder="1" /></label>
               <button className="sh-button" onClick={loadDelivery} disabled={deliveryLoading || !adminToken}>Inspect revision</button>
             </div>
           </Panel>

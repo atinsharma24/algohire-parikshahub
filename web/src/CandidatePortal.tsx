@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { networkErrorMessage } from './network-error.ts';
 
 export const DEMO_TOKENS = Array.from({ length: 12 }, (_, idx) => `demo-token-${idx + 1}`);
 export const MAX_PHOTO_BYTES = 200 * 1024;
@@ -87,6 +88,11 @@ export class ApiRequestError extends Error {
     super(message);
     this.name = 'ApiRequestError';
   }
+}
+
+function requestErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) return `${error.status}: ${error.message}`;
+  return networkErrorMessage(error) ?? String(error);
 }
 
 export function isAbortError(error: unknown, signal?: AbortSignal): boolean {
@@ -600,9 +606,8 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
         setCandidateId(res.id);
       } catch (err) {
         if (isAbortError(err, signal)) return;
-        const msg = err instanceof ApiRequestError ? `${err.status}: ${err.message}` : String(err);
         setCandidateId(null);
-        setIdentityError(msg);
+        setIdentityError(requestErrorMessage(err));
       } finally {
         if (!signal.aborted) {
           setIdentityLoading(false);
@@ -646,8 +651,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
         }
       } catch (err) {
         if (session.aborted || isAbortError(err, signal)) return;
-        const msg = err instanceof ApiRequestError ? `${err.status}: ${err.message}` : String(err);
-        setCardError(msg);
+        setCardError(requestErrorMessage(err));
         setCardPolling(false);
       } finally {
         if (cardReadRef.current?.controller === controller) {
@@ -673,8 +677,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
         setRevisions(history.revisions);
       } catch (err) {
         if (isAbortError(err, signal)) return;
-        const msg = err instanceof ApiRequestError ? `${err.status}: ${err.message}` : String(err);
-        setResultsError(msg);
+        setResultsError(requestErrorMessage(err));
       } finally {
         if (!signal.aborted) {
           setResultsLoading(false);
@@ -773,8 +776,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
       setPaymentData(response);
     } catch (err) {
       if (isAbortError(err, signal)) return;
-      const msg = err instanceof ApiRequestError ? `${err.status}: ${err.message}` : String(err);
-      setPaymentError(msg);
+      setPaymentError(requestErrorMessage(err));
     } finally {
       if (!signal.aborted) {
         setPaymentLoading(false);
@@ -826,8 +828,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
       setDownloadError(`Expected application/pdf response, received ${outcome.contentType}.`);
     } catch (err) {
       if (session.aborted || isAbortError(err, signal)) return;
-      const msg = err instanceof ApiRequestError ? `${err.status}: ${err.message}` : String(err);
-      setDownloadError(msg);
+      setDownloadError(requestErrorMessage(err));
     } finally {
       if (downloadRef.current?.controller === controller) {
         downloadRef.current = null;
@@ -930,7 +931,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
       }
     } catch (err) {
       if (signal.aborted) return;
-      setPhotoError(err instanceof Error ? err.message : String(err));
+      setPhotoError(networkErrorMessage(err) ?? (err instanceof Error ? err.message : String(err)));
       setPhotoErrorStatus(null);
     } finally {
       if (!signal.aborted) {
@@ -968,9 +969,8 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
       setQrResult({ checkedId: trimmed, valid: result.valid });
     } catch (err) {
       if (isAbortError(err, controller.signal)) return;
-      const msg = err instanceof ApiRequestError ? `${err.status}: ${err.message}` : String(err);
       setQrResult(null);
-      setQrError(msg);
+      setQrError(requestErrorMessage(err));
     } finally {
       if (!controller.signal.aborted) {
         setQrLoading(false);
