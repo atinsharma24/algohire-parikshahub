@@ -1,0 +1,257 @@
+{
+  "testedCommit": "2163c7c",
+  "date": "2026-12-06",
+  "project": "ph-serving-dec6-1605",
+  "exit": 0,
+  "unit": {
+    "pass": 21,
+    "fail": 0
+  },
+  "integration": {
+    "pass": 7,
+    "fail": 0,
+    "skip": 3
+  },
+  "scenariosPassed": [
+    1,
+    2,
+    4,
+    7,
+    10,
+    11
+  ],
+  "allocationVerificationMatches": true,
+  "scenario12": [
+    {
+      "scenario": 12,
+      "project": "ph-serving-dec6-1605",
+      "phase": "prepared-before-minute",
+      "passed": true,
+      "revision": 1,
+      "publishAt": "2026-12-06T10:38:00.000Z",
+      "count": 12,
+      "snapshotDigest": "2a98d19eefce7a917fcaa1ee9cc660a63132e8cdf052863fdca632b6e8c7e2e4",
+      "preparationMs": 1102.938275
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-dec6-1605",
+      "phase": "host-stop-evidence",
+      "services": [
+        {
+          "service": "assessment",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "assessment-consumer",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "assessment-relay",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "ingest-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "score-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "normalise-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "publication-worker",
+          "state": "exited",
+          "replicas": 1
+        }
+      ],
+      "sourceSha256": "db4a15c963c86142e0ed42789a13ff8e739d5001841deab3d779c25ab6c42dda"
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-dec6-1605",
+      "phase": "scoring-api-down-at-and-after-minute",
+      "passed": true,
+      "revision": 1,
+      "candidates": 12,
+      "publishedLookupAssertions": 24,
+      "elapsedMs": 108.25499500000001,
+      "expectedDigest": "3bcc7b2b63fb75a0d2a50fdfb9b06832a4c60cf24362e9b7ffe240ebdbfb7d30"
+    }
+  ],
+  "resultLoad": [
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 1,
+      "requests": 20211,
+      "successes": 20211,
+      "errors": 0,
+      "statuses": {
+        "200": 20211
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10000.344044,
+      "rps": 2021.0304676593785,
+      "successfulRps": 2021.0304676593785,
+      "p50Ms": 0.33221199999979945,
+      "p95Ms": 1.2364290000000437,
+      "p99Ms": 3.126572999999553,
+      "maxMs": 23.01464600000145,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 10,
+      "requests": 64223,
+      "successes": 64223,
+      "errors": 0,
+      "statuses": {
+        "200": 64223
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10000.597255,
+      "rps": 6421.916447829195,
+      "successfulRps": 6421.916447829195,
+      "p50Ms": 0.9468010000000504,
+      "p95Ms": 4.179707999999664,
+      "p99Ms": 8.906129999999393,
+      "maxMs": 93.71755900000062,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 25,
+      "requests": 64839,
+      "successes": 64839,
+      "errors": 0,
+      "statuses": {
+        "200": 64839
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10002.555400000001,
+      "rps": 6482.243527488985,
+      "successfulRps": 6482.243527488985,
+      "p50Ms": 2.775652000000264,
+      "p95Ms": 9.37876099999994,
+      "p99Ms": 19.2305669999987,
+      "maxMs": 71.20795900000303,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 50,
+      "requests": 48652,
+      "successes": 48652,
+      "errors": 0,
+      "statuses": {
+        "200": 48652
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10010.840316000005,
+      "rps": 4859.931680484511,
+      "successfulRps": 4859.931680484511,
+      "p50Ms": 7.4104490000027,
+      "p95Ms": 25.009624000005715,
+      "p99Ms": 51.238343999997596,
+      "maxMs": 268.0490859999991,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 100,
+      "requests": 78394,
+      "successes": 78394,
+      "errors": 0,
+      "statuses": {
+        "200": 78394
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10007.942620000002,
+      "rps": 7833.178404054438,
+      "successfulRps": 7833.178404054438,
+      "p50Ms": 11.180487000005087,
+      "p95Ms": 24.009321999998065,
+      "p99Ms": 35.7728150000039,
+      "maxMs": 79.73004400000355,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 200,
+      "requests": 64328,
+      "successes": 64328,
+      "errors": 0,
+      "statuses": {
+        "200": 64328
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10107.543737,
+      "rps": 6364.355344268148,
+      "successfulRps": 6364.355344268148,
+      "p50Ms": 25.548461999998835,
+      "p95Ms": 63.160671000005095,
+      "p99Ms": 111.01993899999798,
+      "maxMs": 190.72364899999957,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    }
+  ],
+  "hostLogSha256": "16547225ec559e7b8836b361edf8a747eedbfe91ecad495493320b8479e3c0e4",
+  "loadLogSha256": "966725d8319c882a118d2cdf80820351d0b8643f60e240dbbab708f6727c85f4",
+  "limitations": [
+    "12 synthetic candidates; small warm local dataset; no production-scale throughput claim",
+    "closed-loop local load; shared host resources",
+    "three isolated integration tests skipped in host suite",
+    "no new feature beyond tested commit claimed"
+  ]
+}
