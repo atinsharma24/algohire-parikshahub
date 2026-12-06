@@ -1,0 +1,129 @@
+{
+  "testedCommit": "453b59430d90ef249c45b4225f43d334851fa1ed",
+  "project": "ph-serving-release-n13-1830",
+  "exit": 0,
+  "baselineAndPreparation": [
+    {
+      "scenario": 1,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 889,
+      "result": {
+        "providerCharges": 12,
+        "lateCallbacks": 3
+      }
+    },
+    {
+      "scenario": 2,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 1271,
+      "result": {
+        "allocated": 12,
+        "inputHash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+        "outputHash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "verification": {
+          "id": "a7bec2f6-0e70-402a-867b-079ff0c388fd",
+          "job_id": "dbb62373-e2e2-4261-bbe8-f2b7f0c57fa9",
+          "run_id": "e8367559-e596-4c22-a9f6-54fb032c849b",
+          "input_hash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+          "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "stored_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "table_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "matches": true,
+          "error": null,
+          "created_at": "2026-12-06T13:01:03.769Z"
+        }
+      }
+    },
+    {
+      "scenario": 4,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 15593,
+      "result": {
+        "cards": 12,
+        "crashedJob": "6aa28332-d9a3-41cc-98c9-01560081523a",
+        "attempts": 2
+      }
+    },
+    {
+      "scenario": 7,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 642,
+      "result": {
+        "sheets": 12,
+        "resumed": 6,
+        "interruptedImage": {
+          "sheetId": "exam-2026-demo-4-shift-2",
+          "declaredBytes": 60,
+          "bytesSent": 30,
+          "shortBodyStatus": 422
+        },
+        "duplicateBatches": 2,
+        "conflicts": 1
+      }
+    },
+    {
+      "scenario": 10,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 16829,
+      "result": {
+        "versions": 2,
+        "scoresPerVersion": 12,
+        "normalisationDigest": "9889c23bca74b2dab13322a2c462ee40d6c215906fd57c40a281767b42ec17bd"
+      }
+    },
+    {
+      "scenario": 11,
+      "passed": true,
+      "crashedJob": "31a5eff0-bc50-4589-bf37-6a950467127c",
+      "seed": 20261205
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-release-n13-1830",
+      "phase": "prepared-before-minute",
+      "passed": true,
+      "revision": 1,
+      "publishAt": "2026-12-06T13:05:00.000Z",
+      "count": 12,
+      "snapshotDigest": "5ff0f42431f6ee8c50b1d4b3c6cbd5d8ac3d1de561ddaa7b02925c9b2ff31d93",
+      "preparationMs": 440.05016
+    }
+  ],
+  "scenario13": {
+    "scenario": 13,
+    "fixture": "notice12-v1",
+    "executedPass": true,
+    "candidates": 12,
+    "smsAccepted": 12,
+    "seededSilentDrops": 1,
+    "whatsappAccepted": 2,
+    "providerDeliveries": 13,
+    "sameChannelDuplicates": 0,
+    "crossChannelOverlap": [
+      "demo-2"
+    ],
+    "confirmedAtCutoff": 10,
+    "finalConfirmed": 12,
+    "unreached": [],
+    "realLeaseReclaim": true,
+    "wallElapsedMs": 17847,
+    "businessElapsedSeconds": 120,
+    "scope": "Scaled twelve-candidate live proof; one seeded drop; capacity and exact 2% are separate tests"
+  },
+  "logSha256": {
+    "run.log": "e4211e95798c8f974d61f3d9196a4a76cc502c15dd082bc79031a37e16a2c5ef",
+    "services.log": "2e3a3c20a30938410e0c37d98825d27903df4a099e043e3f27804686b2277b26",
+    "scenario12-prepared.json": "94b21437d393c918b1f66cd0bc4248d0865a6b6e73da1fb5867964b2da56c755"
+  },
+  "limitations": [
+    "Scenario 12 preparation only, independent outage proof on earlier checkpoint",
+    "12 synthetic candidates, one forced SMS drop; 2% verified separately",
+    "No 900000-candidate SLA; snapshot capped at 10000; adaptive overflow deferred"
+  ]
+}
