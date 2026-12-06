@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-06",
+  "branch": "fix/card-recovery",
+  "baseCommit": "0da21bb4c106701bf8b41f47e821f364705e07f3",
+  "sourceSha256": {
+    "src/cards.ts": "3f849e0687818b2540b57014176c99a31529be641279ccdd472bc577985314cf",
+    "src/card-reissue.ts": "6bf802ec41da1c1769027caff31eaa988261aa97fa159b4d4a1ea5d04aa002df",
+    "src/jobs.ts": "1e35828be0793be6fc2ad4dcfe436dba9f2c8650205aeca6e57601e2a5a3441d",
+    "src/http.ts": "9c7f22cd97ff67fd6c4a4a60ba14f636a8e12fd634a8011c1663fd6e78c45cba",
+    "tests/integration/card-reissue.test.ts": "e81a9f85cdd8e80c397adab3657fd749f7d0e25b07efcc569b211c3f42bf5154",
+    "scripts/native-verify.ts": "98f9617db43c791764f3fd8cff5619154ad52263786f1ddcd47bd934c3c9e8b2"
+  },
+  "checks": {
+    "typecheck": "PASS: npm run check",
+    "webBuild": "PASS: npm run build",
+    "openapi": "PASS: Ruby YAML parse and recovery route presence",
+    "diffWhitespace": "PASS: git diff --check",
+    "unit": {
+      "command": "node --import tsx --test tests/*.test.ts",
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "execution": "Approved local listener access after sandbox EPERM"
+    },
+    "native": {
+      "command": "node --import tsx scripts/native-verify.ts",
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0,
+      "execution": "Approved fresh temporary PostgreSQL 16.15 and private S3; no Docker",
+      "localIgnoredLog": "docs/evidence/card-recovery-native.log",
+      "logSha256": "1b81aa3204fb79514c23894d120c1962b1e2150979f968780740ce96cb5ed603",
+      "logAvailability": "Retained locally, ignored by Git; hash is not independently checkable from repository alone",
+      "cleanup": "Harness exited 0; PostgreSQL shutdown confirmed in log"
+    }
+  },
+  "coverage": [
+    "Initial generation and photo reissue retry exhaustion via fail/claim through max_attempts",
+    "Administrator HTTP recovery with latest stored photo and seat counters",
+    "Concurrent same-key deduplication and receipt replay after newer versions/withdrawal",
+    "Missing, invalid and candidate tokens rejected; invalid/missing UUID rejected",
+    "Cross-operation idempotency conflict",
+    "Priority 0 ahead of bulk backlog",
+    "Old QR invalidity on both Credentials APIs",
+    "Exhausted lease, superseded generation and withdrawn-seat fences",
+    "Existing post-upload SIGKILL, acceptance rollback and paused cache-hit regressions"
+  ],
+  "remaining": [
+    "Fresh isolated Compose scenario 5 and combined scenario regression on this source",
+    "RabbitMQ/outbox/inbox delivery and real Redis integration",
+    "Container topology, full combined timed publication/outage/load gates"
+  ],
+  "unchanged": [
+    "Other worktrees",
+    "Existing Docker environments",
+    "Account settings and workflow policies",
+    "Sandbox configuration"
+  ],
+  "pushes": false
+}

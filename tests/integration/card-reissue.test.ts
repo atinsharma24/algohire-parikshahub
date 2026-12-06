@@ -11,7 +11,7 @@ import {requestCardReissue} from '../../src/card-reissue.js';
 import {cardJob,credentials,publishCard,qrApi} from '../../src/cards.js';
 import {owner,pool,transaction} from '../../src/db.js';
 import {HttpError} from '../../src/http.js';
-import {claim,enqueue} from '../../src/jobs.js';
+import {claim,enqueue,fail,type Job} from '../../src/jobs.js';
 import {readObject} from '../../src/storage.js';
 import {bluePhoto,brownPhoto} from '../fixtures/card-photos.js';
 
@@ -78,8 +78,28 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
   method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'image/png','idempotency-key':requestId},
   body:Uint8Array.from(photo),signal:AbortSignal.timeout(10000)
  });
+ const reprint = (candidateId: string,requestId: string | undefined,token: string | null = process.env.ADMIN_TOKEN || 'local-admin') =>
+  fetch(`${api.url}/admin/cards/${candidateId}/reprint`,{
+   method:'POST',headers:{...(token === null ? {} : {authorization:`Bearer ${token}`}),
+    ...(requestId === undefined ? {} : {'idempotency-key':requestId})},signal:AbortSignal.timeout(10000)
+  });
+ async function exhaust(job: Job) {
+  const maxAttempts = (await pool.query('SELECT max_attempts FROM jobs WHERE id=$1',[job.id])).rows[0].max_attempts;
+  for (let attempt=1;attempt<=maxAttempts;attempt++) {
+   assert.equal(job.attempts,attempt);
+   await fail(job,new Error('injected object-storage outage'));
+   if (attempt<maxAttempts) {
+    await pool.query('UPDATE jobs SET available_at=now() WHERE id=$1',[job.id]);
+    const retry = await claim('card');
+    assert.equal(retry?.id,job.id);
+    job = retry!;
+   }
+  }
+  assert.equal((await pool.query('SELECT state FROM jobs WHERE id=$1',[job.id])).rows[0].state,'dead');
+  return job;
+ }
  async function accepted(response: Response) {
-  assert.equal(response.status,202,`Expected accepted photo, got ${response.status}`);
+  assert.equal(response.status,202,`Expected accepted card request, got ${response.status}`);
   return await response.json() as {cardId: string; version: number};
  }
  async function valid(id: string,wanted: boolean) {
@@ -98,6 +118,24 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
   assert.ok(job);
   await cardJob(job);
  }
+ // Initial generation can also exhaust retries before any card is valid.
+ const failedInitial = await seedCard('demo-3');
+ await exhaust((await claim('card'))!);
+ for (const token of [null,'unknown','demo-token-3']) {
+  assert.equal((await reprint('demo-3',randomUUID(),token)).status,401);
+ }
+ for (const key of [undefined,'invalid']) assert.equal((await reprint('demo-3',key)).status,400);
+ assert.equal((await pool.query("SELECT version FROM card_heads WHERE candidate_id='demo-3'")).rows[0].version,1);
+ assert.equal((await reprint('unallocated',randomUUID())).status,409);
+ const initialRequest = randomUUID();
+ const recoveredInitial = await accepted(await reprint('demo-3',initialRequest));
+ assert.equal(recoveredInitial.version,2);
+ assert.deepEqual(await accepted(await reprint('demo-3',initialRequest)),recoveredInitial);
+ const initialRecoveryJob = await claim('card',0);
+ assert.equal(initialRecoveryJob?.payload.cardId,recoveredInitial.cardId);
+ await cardJob(initialRecoveryJob!);
+ await valid(failedInitial,false);
+ await valid(recoveredInitial.cardId,true);
  for (let i=0;i<24;i++) await seedCard(`pending-${i}`);
  const pendingBulk = async () => (await pool.query("SELECT count(*)::int AS count FROM jobs WHERE kind='card' AND priority=10 AND state='pending'")).rows[0].count;
  assert.equal(await pendingBulk(),24);
@@ -128,7 +166,7 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  assert.equal((await get('/card?download=true','unknown')).status,401);
  assert.equal(reads,1);
  assert.equal((await post(bluePhoto,randomUUID(),'unknown')).status,401);
- assert.equal((await post(bluePhoto,randomUUID(),'demo-token-3')).status,409);
+ assert.equal((await post(bluePhoto,randomUUID(),'demo-token-12')).status,409);
 
  const requestId = randomUUID();
  // Force a failure after invalidation and enqueue, but before the owner commit.
@@ -211,12 +249,21 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  const newer = await accepted(await post(brownPhoto,randomUUID()));
  const olderWorker = await claim('card',0);
  assert.equal(olderWorker?.payload.cardId,newer.cardId);
- const reprint = await requestCardReissue('demo-1',randomUUID(),{kind:'reprint'},traceId);
- assert.equal(reprint.version,4);
- assert.equal(await publishCard(olderWorker!,orphan),true,'Lease is valid but the generation must not activate');
+ const exhausted = await exhaust(olderWorker!);
+ // Identical pixels retain the failed receipt; staff can recover with those
+ // same stored inputs, without asking the candidate for a different photo.
+ assert.deepEqual(await accepted(await post(brownPhoto,randomUUID())),newer);
+ assert.equal((await reprint('demo-1',requestId)).status,409,'A photo request key cannot be reused for reprint');
+ const recoveryRequest = randomUUID();
+ const responses = await Promise.all([reprint('demo-1',recoveryRequest),reprint('demo-1',recoveryRequest)]);
+ const recovered = await accepted(responses[0]);
+ assert.deepEqual(await accepted(responses[1]),recovered);
+ assert.equal(recovered.version,4);
+ assert.equal((await pool.query("SELECT 1 FROM jobs WHERE effect_key='demo-1:4' AND priority=0")).rowCount,1);
+ assert.equal(await publishCard(exhausted,orphan),false,'Exhausted lease cannot activate');
  await valid(replacement.cardId,false);
  await valid(newer.cardId,false);
- await valid(reprint.cardId,false);
+ await valid(recovered.cardId,false);
  assert.deepEqual(await accepted(await post(bluePhoto,requestId)),replacement);
  const {rows: versions} = await pool.query(`SELECT version,seat_revision,photo_version,photo_sha256
   FROM card_versions WHERE candidate_id='demo-1' AND version>=3 ORDER BY version`);
@@ -224,22 +271,30 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  assert.equal(versions[1].seat_revision,1);
  assert.equal(versions[1].photo_version,3);
  const reprintJob = await claim('card',0);
- assert.equal(reprintJob?.payload.cardId,reprint.cardId);
+ assert.equal(reprintJob?.payload.cardId,recovered.cardId);
  await cardJob(reprintJob!);
 
  const atomic = await requestCardReissue('demo-1',randomUUID(),{kind:'reprint'},traceId);
- await valid(reprint.cardId,true);
+ await valid(recovered.cardId,true);
  await valid(atomic.cardId,false);
- assert.deepEqual(await (await get()).json(),{id:reprint.cardId,version:4,state:'replacement-queued'});
+ assert.deepEqual(await (await get()).json(),{id:recovered.cardId,version:4,state:'replacement-queued'});
  const atomicJob = await claim('card',0);
  assert.equal(atomicJob?.payload.cardId,atomic.cardId);
  await cardJob(atomicJob!);
- await valid(reprint.cardId,false);
+ await valid(recovered.cardId,false);
  await valid(atomic.cardId,true);
+ assert.deepEqual(await accepted(await reprint('demo-1',recoveryRequest)),recovered);
+
+ const superseded = await accepted(await reprint('demo-1',randomUUID()));
+ const supersededJob = await claim('card',0);
+ assert.equal(supersededJob?.payload.cardId,superseded.cardId);
 
  // Model the future withdrawal at its owner boundary. This specifically
  // exercises the fence while the worker's generation still matches the head.
  const withdrawn = await requestCardReissue('demo-1',randomUUID(),{kind:'reprint'},traceId);
+ assert.equal(await publishCard(supersededJob!,orphan),true,'Valid lease completes without activating an obsolete generation');
+ await valid(superseded.cardId,false);
+ await valid(atomic.cardId,true);
  const withdrawnJob = await claim('card',0);
  assert.equal(withdrawnJob?.payload.cardId,withdrawn.cardId);
  await pool.query("UPDATE card_heads SET min_valid_version=version+1,active_id=NULL WHERE candidate_id='demo-1'");
@@ -247,6 +302,9 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  await valid(withdrawn.cardId,false);
  await valid(atomic.cardId,false);
  assert.equal((await post(bluePhoto,randomUUID())).status,409);
+ assert.equal((await reprint('demo-1',randomUUID())).status,409);
+ assert.deepEqual(await accepted(await reprint('demo-1',recoveryRequest)),recovered);
+ await valid(recovered.cardId,false);
  await valid(other,true);
  assert.equal(await pendingBulk(),24);
 });

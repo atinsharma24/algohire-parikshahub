@@ -88,6 +88,12 @@ export function qrApi(app: express.Express) {
 
 export function credentials(app: express.Express) {
  qrApi(app);
+ app.post('/admin/cards/:candidateId/reprint',admin,async (req,res) => {
+  const candidateId = z.string().min(1).parse(req.params.candidateId);
+  const requestId = z.uuid().parse(req.get('Idempotency-Key'));
+  const receipt = await requestCardReissue(candidateId,requestId,{kind:'reprint'},req.traceId);
+  res.status(202).json(receipt);
+ });
  const parsePhoto = express.raw({type:'image/png',limit:maxPhotoBytes,inflate:false});
  app.post('/photo',(req,res,next) => {
   subject(req);

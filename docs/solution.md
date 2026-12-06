@@ -10,7 +10,7 @@ The minimum path is payments → allocation → event-driven cards, then resumab
 |---|---|
 | One fee per applicant despite ambiguity | Stable `exam-fee:candidate` operation, provider unique ledger, authenticated callback, immutable evidence, conditional paid transition and transactional event |
 | Capacity and accessibility | Explicit seat slots; compatible complete matching; unique candidate and occupied slot; atomic activation |
-| Recover bulk cards | Versioned immutable input rows, priority job ledger, expiring leases, token-fenced completion, attempt-specific object keys |
+| Recover bulk cards | Versioned immutable input rows, priority job ledger, expiring leases, token-fenced completion, attempt-specific object keys; administrator reprint recovers exhausted jobs with the latest stored photo and seat |
 | Resume and deduplicate scans | Immutable session manifest, per-image SHA256 verification, logical board sheet identity independent of hub, durable receipts and conflicts |
 | Re-score all shifts consistently | Immutable key version, frozen expected identity manifest, unique sheet/workflow score, persisted workflow and normalization |
 | Explain each mark | Image digest, sheet ID, key version, scorer version, quarter score and per-question outcomes retained |
@@ -77,7 +77,7 @@ Historical host evidence at `7a614c5` covers 12 synthetic candidates. The histor
 | 2 deterministic compatible allocation | Native SQL/HTTP/verification-worker pass and tamper-failure proof; 2,000 v1 equivalence fixtures plus exhaustive oracles; full Docker/broker/900k runner pending |
 | 3 centre cancellation | Not implemented |
 | 4 card worker killed after upload | Historical host baseline PASS with synchronized SIGKILL/lease recovery |
-| 5 photo update urgency | Credentials reissue, immediate QR revocation and reserved worker implemented. Host verification pending |
+| 5 photo update urgency | Credentials reissue, administrator recovery of exhausted generations, immediate QR revocation and reserved worker implemented. Recovery host verification pending |
 | 6 concurrent card release | Basic status/download and byte cache; load unverified |
 | 7 interrupted/resumed duplicate batches | Historical host baseline PASS at whole-image receipt boundaries; late-sheet freeze limit remains |
 | 8 human review | Quarantine/required-sheet barrier only; review UI/resolution absent |

@@ -1,3 +1,13 @@
+# Card recovery fix — 6 December 2026
+
+Current branch: `fix/card-recovery`. Added administrator `POST /admin/cards/:candidateId/reprint` with UUID idempotency keys, using the existing owner transaction. Exhausted generation retries recover from the latest stored photo/seat without resetting old jobs. Urgent priority, duplicate receipts, generation/lease fencing and withdrawn-seat restrictions are preserved.
+
+Typecheck, web build, OpenAPI YAML parse and whitespace checks passed. All 23 unit tests and 19 native integration tests passed with approved local listener access; initial sandbox runs were blocked by `listen EPERM`. Native fixtures used fresh temporary PostgreSQL/S3, with cleanup confirmed. Recovery assertions include both initial and photo-reissue exhaustion, concurrent duplicate requests, unauthorized rejection, cross-operation conflicts and old QR invalidity. [Exact evidence and source hashes](docs/evidence/card-recovery.json).
+
+Supervisor still needs a fresh isolated Compose scenario 5 and combined regression, RabbitMQ and real Redis checks, and the existing publication/outage/load gates. Existing Docker environments, other worktrees, account/workflow settings and sandbox configuration were unchanged. Changes are uncommitted for supervisor review; no push was made.
+
+---
+
 # Serving integration — 6 December 2026
 
 Branch `feature/serving-results`, based on `0defe1d`. Feature freeze **20:00 IST** and official deadline **23:59 IST**. Later sections record earlier work.

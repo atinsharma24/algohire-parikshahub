@@ -128,6 +128,34 @@ paths:
         '409': {description: No current seat assignment or idempotency key conflict}
         '413': {description: Photo exceeds 200 KiB}
         '415': {description: Content-Type must be image/png}
+  /admin/cards/{candidateId}/reprint:
+    post:
+      tags: [credentials]
+      summary: Administrator reprints or recovers a card using its latest stored inputs
+      description: Requires the administrator bearer token. A fresh UUID key queues a new priority-0 generation, including after exhausted initial or photo-reissue retries. No photo upload is required. A valid predecessor remains valid until atomic activation; a revoked predecessor stays invalid. Replays return the original receipt, including after later versions or withdrawal. A fresh request cannot reuse a withdrawn seat.
+      parameters:
+        - in: path
+          name: candidateId
+          required: true
+          schema: {type: string}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '202':
+          description: Durable receipt; poll candidate card readiness separately. Duplicate keys create no additional version or job.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cardId, version]
+                properties:
+                  cardId: {type: string, format: uuid}
+                  version: {type: integer, minimum: 1}
+        '400': {description: Missing or invalid UUID Idempotency-Key}
+        '401': {description: Missing or invalid administrator token; candidate tokens are rejected}
+        '409': {description: No current seat assignment or key already bound to a photo request}
   /qr/{id}:
     get:
       tags: [credentials]
