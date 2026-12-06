@@ -5,9 +5,10 @@ import type {Seat} from './domain.js';
 import {emit} from './events.js';
 import {HttpError} from './http.js';
 import {enqueue} from './jobs.js';
-import {ensureBucket,writeObject} from './storage.js';
+import {ensureBucket,writePhotoObject} from './storage.js';
 
 export const urgentCardPriority = 0;
+const photoStorageTimeoutMs = 5000;
 type Change = {kind: 'photo'; bytes: Buffer; sha256: string} | {kind: 'reprint'};
 type Receipt = {cardId: string; version: number};
 type Head = {version: number; min_valid_version: number; active_id: string | null};
@@ -51,19 +52,6 @@ export async function requestCardReissue(candidateId: string, requestId: string,
  const prior = await recordedRequest(pool,candidateId,requestId,change);
  if (prior) return prior;
 
- let photoKey: string | null = null;
- if (change.kind === 'photo') {
-  // Prewrite immutable bytes. Acceptance is the owner commit below, so a crash
-  // before it can leave an unreferenced object but cannot revoke a valid card.
-  const eligible = await pool.query('SELECT 1 FROM card_heads WHERE candidate_id=$1 AND min_valid_version<=version',[candidateId]);
-  if (!eligible.rowCount) throw new HttpError(409, 'A current seat assignment is required');
-  // Separate attempts cannot truncate an object already selected by a commit,
-  // even in the local filesystem-backed storage simulator.
-  photoKey = `photos/${candidateId}/${change.sha256}/${randomUUID()}.png`;
-  await ensureBucket();
-  await writeObject(photoKey,change.bytes,'image/png');
- }
-
  return transaction(async c => {
   const {rows: [head]} = await c.query<Head>('SELECT * FROM card_heads WHERE candidate_id=$1 FOR UPDATE',[candidateId]);
   const replay = await recordedRequest(c,candidateId,requestId,change);
@@ -80,6 +68,18 @@ export async function requestCardReissue(candidateId: string, requestId: string,
   if (change.kind === 'reprint') {
    receipt = await queueCardVersion(c,candidateId,head,latest,change.kind,traceId);
   } else if (change.sha256 !== latest.photo_sha256) {
+   // Hold the head lock through the bounded write so the digest decision and
+   // the queued inputs agree. Each attempt owns its key, including on rollback.
+   const photoKey = `photos/${candidateId}/${change.sha256}/${randomUUID()}.png`;
+   const signal = AbortSignal.timeout(photoStorageTimeoutMs);
+   try {
+    await ensureBucket(signal);
+    await writePhotoObject(photoKey,change.bytes,signal);
+    signal.throwIfAborted();
+   } catch (error) {
+    if (signal.aborted) throw new HttpError(503,'Photo storage timed out; retry with the same Idempotency-Key');
+    throw error;
+   }
    receipt = await queueCardVersion(c,candidateId,head,{
     ...latest,photo_version:latest.photo_version+1,photo_key:photoKey,photo_sha256:change.sha256
    },change.kind,traceId);

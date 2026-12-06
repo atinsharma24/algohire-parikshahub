@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {PDFDocument} from 'pdf-lib';
 import {decodeCardPhoto,maxPhotoBytes,photoDigest} from '../src/card-photo.js';
+import {photoStorage,writePhotoObject} from '../src/storage.js';
 import {bluePhoto,brownPhoto} from './fixtures/card-photos.js';
 
 test('photo decoding yields stable, embeddable pixels and distinct content digests',async () => {
@@ -24,4 +25,18 @@ test('photo validation rejects non-PNG, truncated, oversized and duplicate heade
   oversized,interlaced,corrupt,Buffer.concat([bluePhoto.subarray(0,33),bluePhoto.subarray(8)])]) {
   assert.throws(() => decodeCardPhoto(bytes),{status:400});
  }
+});
+
+test('photo upload forwards cancellation and attempts the immutable key once',async t => {
+ const {signal} = new AbortController();
+ const timeout = Object.assign(new Error('injected transport timeout'),{name:'TimeoutError'});
+ const handle: typeof photoStorage.config.requestHandler.handle = async (request,options) => {
+  assert.equal(request.method,'PUT');
+  assert.ok(options && 'abortSignal' in options);
+  assert.equal(options.abortSignal,signal);
+  throw timeout;
+ };
+ const attempt = t.mock.method(photoStorage.config.requestHandler,'handle',handle);
+ await assert.rejects(writePhotoObject('photos/fixture/unique.png',bluePhoto,signal),{message:timeout.message});
+ assert.equal(attempt.mock.callCount(),1);
 });

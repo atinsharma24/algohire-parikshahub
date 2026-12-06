@@ -3,16 +3,19 @@ import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
 import {test} from 'node:test';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {ListObjectsV2Command} from '@aws-sdk/client-s3';
 import express from 'express';
 import {decodePDFRawStream,PDFDict,PDFDocument,PDFName,PDFRawStream} from 'pdf-lib';
 import {ZodError} from 'zod';
 import {cache} from '../../src/cache.js';
+import {decodeCardPhoto} from '../../src/card-photo.js';
 import {requestCardReissue} from '../../src/card-reissue.js';
 import {cardJob,credentials,publishCard,qrApi} from '../../src/cards.js';
 import {owner,pool,transaction} from '../../src/db.js';
 import {HttpError} from '../../src/http.js';
 import {claim,enqueue,fail,type Job} from '../../src/jobs.js';
-import {readObject} from '../../src/storage.js';
+import {bucket,photoStorage,readObject,storage} from '../../src/storage.js';
 import {bluePhoto,brownPhoto} from '../fixtures/card-photos.js';
 
 const traceId = 'scenario-5-test';
@@ -69,6 +72,16 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  assert.equal((await pool.query("SELECT 1 FROM jobs WHERE kind='card' LIMIT 1")).rowCount,0);
  process.env.LEASE_SECONDS = '60';
 
+ const photoWrites: string[] = [];
+ photoStorage.middlewareStack.add((next,context) => async args => {
+  const {input} = args;
+  if (context.commandName === 'PutObjectCommand' && 'Key' in input && input.Key?.startsWith('photos/')) {
+   photoWrites.push(input.Key);
+  }
+  return next(args);
+ },{step:'initialize',name:'recordPhotoWritesForTest'});
+ t.after(() => {photoStorage.middlewareStack.remove('recordPhotoWritesForTest');});
+
  const api = await serve(credentials);
  t.after(api.close);
  const qr = await serve(qrApi);
@@ -101,6 +114,39 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  async function accepted(response: Response) {
   assert.equal(response.status,202,`Expected accepted card request, got ${response.status}`);
   return await response.json() as {cardId: string; version: number};
+ }
+ async function storedPhotoKeys(candidateId: string) {
+  const objects = await storage.send(new ListObjectsV2Command({Bucket:bucket,Prefix:`photos/${candidateId}/`}));
+  return (objects.Contents ?? []).map(object => object.Key).sort();
+ }
+ async function waitForHeadLockWaiters(expected: number) {
+  const deadline = Date.now() + 3000;
+  do {
+   const {rows: [{count}]} = await pool.query<{count: number}>(`SELECT count(*)::int AS count
+    FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user
+    AND wait_event_type='Lock' AND query LIKE 'SELECT%FROM card_heads%FOR UPDATE'`);
+   if (count === expected) return;
+   await sleep(20);
+  } while (Date.now() < deadline);
+  assert.fail(`Expected ${expected} photo requests waiting on the candidate head lock`);
+ }
+ async function overlappingPhotos(candidateId: string,first: () => Promise<Response>,second: () => Promise<Response>) {
+  const pending: Promise<Response>[] = [];
+  try {
+   await transaction(async c => {
+    await c.query('SELECT 1 FROM card_heads WHERE candidate_id=$1 FOR UPDATE',[candidateId]);
+    const before = photoWrites.length;
+    // Start the second caller after Postgres has queued the first one.
+    pending.push(first());
+    await waitForHeadLockWaiters(1);
+    pending.push(second());
+    await waitForHeadLockWaiters(2);
+    assert.equal(photoWrites.length,before,'Storage writes must wait for the head lock');
+   });
+  } finally {
+   await Promise.allSettled(pending);
+  }
+  return Promise.all(pending);
  }
  async function valid(id: string,wanted: boolean) {
   for (const {url} of [api,qr]) {
@@ -167,22 +213,33 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  assert.equal(reads,1);
  assert.equal((await post(bluePhoto,randomUUID(),'unknown')).status,401);
  assert.equal((await post(bluePhoto,randomUUID(),'demo-token-12')).status,409);
+ assert.deepEqual(photoWrites,[]);
 
+ const blue = decodeCardPhoto(bluePhoto);
  const requestId = randomUUID();
- // Force a failure after invalidation and enqueue, but before the owner commit.
+ // Fail the commit after the receipt, fence, version, job and events are written.
  await pool.query(`CREATE FUNCTION reject_reissue_fixture() RETURNS trigger LANGUAGE plpgsql AS $$
   BEGIN RAISE EXCEPTION 'injected acceptance failure'; END; $$;
-  CREATE TRIGGER reject_reissue_fixture BEFORE INSERT ON outbox FOR EACH ROW
-   WHEN (NEW.type='AdmitCardReissueRequested') EXECUTE FUNCTION reject_reissue_fixture()`);
+  CREATE CONSTRAINT TRIGGER reject_reissue_fixture AFTER INSERT ON card_reissue_requests
+   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+   WHEN (NEW.kind='photo') EXECUTE FUNCTION reject_reissue_fixture()`);
  try {
   const rejected = await post(bluePhoto,requestId);
   assert.equal(rejected.status,500);
   assert.match(await rejected.text(),/injected acceptance failure/);
   await valid(first,true);
+  assert.deepEqual((await pool.query("SELECT version,min_valid_version,active_id FROM card_heads WHERE candidate_id='demo-1'")).rows,
+   [{version:1,min_valid_version:1,active_id:first}]);
+  assert.equal((await pool.query("SELECT 1 FROM card_versions WHERE candidate_id='demo-1' AND version=2")).rowCount,0);
   assert.equal((await pool.query("SELECT 1 FROM jobs WHERE effect_key='demo-1:2'")).rowCount,0);
   assert.equal((await pool.query('SELECT 1 FROM card_reissue_requests WHERE request_id=$1',[requestId])).rowCount,0);
+  assert.equal((await pool.query(`SELECT 1 FROM outbox WHERE type IN ('AdmitCardReissueRequested','AdmitCardRevoked')
+   AND payload->'data'->>'candidateId'='demo-1'`)).rowCount,0);
+  assert.equal(photoWrites.length,1,'Failed owner commit can leave one private photo');
+  assert.deepEqual(await storedPhotoKeys('demo-1'),photoWrites);
+  assert.deepEqual(Buffer.from(await readObject(photoWrites[0])),blue.bytes);
  } finally {
-  await pool.query('DROP TRIGGER reject_reissue_fixture ON outbox; DROP FUNCTION reject_reissue_fixture()');
+  await pool.query('DROP TRIGGER reject_reissue_fixture ON card_reissue_requests; DROP FUNCTION reject_reissue_fixture()');
  }
 
  pauseHit = true;
@@ -190,12 +247,23 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  let replacement;
  try {
   await Promise.race([hitStarted,overlappingDownload.then(() => assert.fail('Expected a paused cache hit'))]);
-  const receipts = await Promise.all([post(bluePhoto,requestId),post(bluePhoto,requestId)]);
+  const receipts = await overlappingPhotos('demo-1',() => post(bluePhoto,requestId),() => post(bluePhoto,requestId));
   replacement = await accepted(receipts[0]);
   assert.deepEqual(await accepted(receipts[1]),replacement);
   assert.equal(replacement.version,2);
-  assert.deepEqual(await accepted(await post(bluePhoto,randomUUID())),replacement);
+  const {rows: [stored]} = await pool.query('SELECT photo_key,photo_sha256 FROM card_versions WHERE id=$1',[replacement.cardId]);
+  assert.deepEqual(stored,{photo_key:photoWrites[1],photo_sha256:blue.sha256});
+  assert.equal(photoWrites.length,2,'Concurrent idempotent retry must write one new object');
+  assert.notEqual(stored.photo_key,photoWrites[0],'Retry must use a new object key after rollback');
+  const storedBytes = Buffer.from(await readObject(stored.photo_key));
+  assert.deepEqual(storedBytes,blue.bytes);
+  const redundantRequest = randomUUID();
+  assert.deepEqual(await accepted(await post(bluePhoto,redundantRequest)),replacement);
+  assert.equal((await pool.query('SELECT version FROM card_reissue_requests WHERE request_id=$1',[redundantRequest])).rows[0].version,2);
   assert.equal((await post(brownPhoto,requestId)).status,409);
+  assert.equal(photoWrites.length,2,'Redundant and conflicting requests must never put a photo');
+  assert.deepEqual(await storedPhotoKeys('demo-1'),[...photoWrites].sort());
+  assert.deepEqual(Buffer.from(await readObject(stored.photo_key)),storedBytes);
   await valid(first,false);
   await valid(replacement.cardId,false);
   const during = await get('/card?download=true');
@@ -245,6 +313,9 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  const otherCard = await get('/card?candidateId=demo-1','demo-token-2');
  assert.deepEqual(await otherCard.json(),{id:other,version:1,state:'ready'});
  await valid(other,true);
+ assert.deepEqual(await accepted(await post(bluePhoto,randomUUID())),replacement);
+ assert.equal(photoWrites.length,2,'Resubmitting an active photo must reuse its stored object');
+ await valid(replacement.cardId,true);
 
  const newer = await accepted(await post(brownPhoto,randomUUID()));
  const olderWorker = await claim('card',0);
@@ -297,14 +368,62 @@ test('scenario 5 on isolated Credentials Postgres, HTTP and private S3',{
  await valid(atomic.cardId,true);
  const withdrawnJob = await claim('card',0);
  assert.equal(withdrawnJob?.payload.cardId,withdrawn.cardId);
- await pool.query("UPDATE card_heads SET min_valid_version=version+1,active_id=NULL WHERE candidate_id='demo-1'");
+ const writesBeforeWithdrawalRequests = photoWrites.length;
+ let racingPhoto!: Promise<Response>;
+ await transaction(async c => {
+  await c.query("UPDATE card_heads SET min_valid_version=version+1,active_id=NULL WHERE candidate_id='demo-1'");
+  racingPhoto = post(bluePhoto,randomUUID());
+  await waitForHeadLockWaiters(1);
+ });
+ assert.equal((await racingPhoto).status,409,'A photo waiting behind withdrawal must see the committed fence');
  assert.equal(await publishCard(withdrawnJob!,orphan),true);
  await valid(withdrawn.cardId,false);
  await valid(atomic.cardId,false);
  assert.equal((await post(bluePhoto,randomUUID())).status,409);
+ assert.deepEqual(await accepted(await post(bluePhoto,requestId)),replacement);
+ assert.equal(photoWrites.length,writesBeforeWithdrawalRequests);
  assert.equal((await reprint('demo-1',randomUUID())).status,409);
  assert.deepEqual(await accepted(await reprint('demo-1',recoveryRequest)),recovered);
  await valid(recovered.cardId,false);
  await valid(other,true);
  assert.equal(await pendingBulk(),24);
+
+ await t.test('competing changes compare against the head after locking',async () => {
+  const candidateId = 'demo-4';
+  const token = 'demo-token-4';
+  await seedCard(candidateId);
+  const initial = await accepted(await post(bluePhoto,randomUUID(),token));
+  assert.equal(initial.version,2);
+  const before = photoWrites.length;
+  const brownRequest = randomUUID();
+  const blueRequest = randomUUID();
+  const [change,restore] = await overlappingPhotos(candidateId,
+   () => post(brownPhoto,brownRequest,token),() => post(bluePhoto,blueRequest,token));
+  const brown = await accepted(change);
+  const blueAgain = await accepted(restore);
+  assert.equal(brown.version,3);
+  assert.equal(blueAgain.version,4,'Blue must be accepted as a change after brown commits');
+  assert.equal(photoWrites.length,before+2);
+  const {rows: snapshots} = await pool.query(`SELECT id,version,photo_version,photo_key,photo_sha256 FROM card_versions
+   WHERE candidate_id=$1 AND version>=2 ORDER BY version`,[candidateId]);
+  const expectedBrown = decodeCardPhoto(brownPhoto);
+  assert.deepEqual(snapshots,[
+   {id:initial.cardId,version:2,photo_version:2,photo_key:photoWrites[before-1],photo_sha256:blue.sha256},
+   {id:brown.cardId,version:3,photo_version:3,photo_key:photoWrites[before],photo_sha256:expectedBrown.sha256},
+   {id:blueAgain.cardId,version:4,photo_version:4,photo_key:photoWrites[before+1],photo_sha256:blue.sha256}
+  ]);
+  assert.equal(new Set(snapshots.map(snapshot => snapshot.photo_key)).size,3);
+  assert.deepEqual(await storedPhotoKeys(candidateId),photoWrites.slice(before-1).sort());
+  for (const [index,expected] of [blue.bytes,expectedBrown.bytes,blue.bytes].entries()) {
+   assert.deepEqual(Buffer.from(await readObject(snapshots[index].photo_key)),expected);
+  }
+  assert.deepEqual((await pool.query(`SELECT effect_key,priority FROM jobs WHERE effect_key IN ($1,$2,$3) ORDER BY effect_key`,
+   [`${candidateId}:2`,`${candidateId}:3`,`${candidateId}:4`])).rows,
+   [2,3,4].map(version => ({effect_key:`${candidateId}:${version}`,priority:0})));
+  assert.deepEqual((await pool.query('SELECT version,min_valid_version,active_id FROM card_heads WHERE candidate_id=$1',[candidateId])).rows,
+   [{version:4,min_valid_version:4,active_id:null}]);
+  assert.deepEqual(await accepted(await post(brownPhoto,brownRequest,token)),brown);
+  assert.deepEqual(await accepted(await post(bluePhoto,blueRequest,token)),blueAgain);
+  assert.equal(photoWrites.length,before+2);
+ });
 });
