@@ -1,6 +1,6 @@
 # ParikshaHub solution
 
-Implementation authorized 5 December 2026. Feature-freeze target: 6 December 14:00 IST. Official deadline: 23:59 IST. The employer update waives deployment and a full-scale run; all execution is local and free. No guaranteed delivery date is claimed.
+Implementation authorized 5 December 2026. Feature-freeze target: 6 December 20:00 IST. Official deadline: 23:59 IST. The employer update waives deployment and a full-scale run; all execution is local and free. No guaranteed delivery date is claimed.
 
 ## Requirements and scope
 
@@ -48,74 +48,34 @@ flowchart LR
  A --> G[Gateway simulator / durable callbacks]
 ```
 
-Only owner-local SQL is used. One shared image has explicit owner/mode configuration. No deployment, remote messaging, billing or account policy changes occur. Serving/delivery extraction is deferred until the minimum has genuinely passed live tests.
+Only owner-local SQL is used. One shared image has explicit owner/mode configuration. No deployment, remote messaging, billing or account policy changes occur. Independent serving is a separate unmerged extension (ADR 0010); notification delivery remains roadmap work. Neither is implemented in this worktree.
 
 ## Decisions
 
-### Allocation policy `complete-canonical-augment-v2` (stored v1 preserved)
+The [ADR index](decisions/README.md) is the canonical decision record. Implemented choices cover owner boundaries, outbox/inbox, job recovery, payment reconciliation, allocation policy/shortfalls/verification, private storage/cache, scan identity and scoring. Approved roadmap records explicitly label all unimplemented work. D-lex remains a deferred alternative, not a v2 guarantee.
 
-A complete compatible allocation takes precedence over preference satisfaction. Candidates enter in application timestamp then stable ID order. Each candidate's district choices are visited in preference order; within a district, seats with fewer capabilities come first, then stable slot ID. Breadth-first augmenting paths seek a free bucket before moving an earlier placement. If all preferred buckets are full, a path can move earlier candidates to other compatible preferences to fit the complete cohort. Full-bucket occupants are traversed latest-applicant first in v2; stored v1 runs keep their original insertion-order policy. Members of each final capability bucket receive its sorted concrete slots in application order.
+Normalization currently uses candidate-weighted population moments, zero-SD-to-overall-mean and binary-double rounding. It ranks by rounded marks, fewer wrong answers, earlier DOB and localeCompare ID tie-break, with a unique position. Exact decimal rounding, anomaly alerts, jointRank and a versioned locale-independent comparator are not implemented; see ADRs 0012–0013. Published corrections, reconstruction and attendance need the additive designs in ADRs 0014–0015/0022.
 
-This is deterministic maximum-cardinality matching, **not a claim of globally optimal preference counts or lexicographically optimal individual preferences**. Earlier placement can change when necessary for completeness. The fairness compromise is explicit; simple constrained-first greedy was rejected because it can reject a feasible cohort. The implementation uses district/capability buckets to avoid a candidate-by-seat edge matrix. Adversarial augmenting paths can still be expensive; full 900k performance is unverified.
-
-Every slot represents one candidate seat and, when flagged, an already-reserved scribe resource. Capacity is per explicit centre/shift slot, never inferred from the brief's ambiguous shift/day totals. Insufficient compatible capacity stages a blocked plan and district/capability shortage report, completes the job without retries, and writes no active partial allocation. Added capacity permits a new canonical input version. One frozen exam cohort is supported; later eligibility changes and cancellation require a new designed workflow. Paid and explicitly waived candidates qualify. Run input/output hashes are stored; a distinct durable verification job recomputes both input orders and compares stored output with actual assignments. See [allocation ADRs and validation](allocation-decisions.md). Database uniqueness guards capacity even if planning has a defect.
-
-### Durable jobs and events
-
-RabbitMQ durable quorum subscriber queues carry persistent events; publisher confirms precede outbox dispatch marks. Business state and events commit together. A consumer commits inbox deduplication and its local effect/job before acknowledgement. The outbox retains history. Duplicate event IDs and duplicate business-effect keys are separate deduplication boundaries.
-
-Owner-local PostgreSQL job rows are authoritative for recovery, with strict priority among waiting jobs, `SKIP LOCKED`, operational leases, UUID fences, bounded exponential retries and visible dead jobs/alerts. TaskReady events provide durable broker notices; workers poll the ledger as the recovery mechanism. This is intentionally a PostgreSQL work queue, rather than pretending broker notices alone own recovery. Existing running work is not preempted; reserved urgent workers are a later extension.
-
-Work affecting the owner database commits together with job completion after validating the fence. S3 writes happen before database completion; attempt-specific immutable object keys prevent an expired writer from overwriting the selected artifact. Orphan artifacts are acceptable and are not automatically deleted. Leases use database real time, separate from business clock injection.
-
-A single local broker/database/host demonstrates process recovery, not disk or host-loss availability. Consumer outages use bounded quorum redelivery and a dead queue; unsupported payload versions are parked, not silently interpreted.
-
-### Payment ambiguity
-
-A timeout leaves pending. Repeated calls use the same provider key. The simulator has unique key and unique candidate constraints and records the actual accepted charge. Callback event identities are retained. Only the first transition to paid emits PaymentConfirmed. Pending is reconciled through status query; a review case is never automatically cleared. Paid remains monotonic; later conflicting evidence is retained for review rather than silently removing eligibility. Guarantees depend on provider idempotency. Refunds/objections are not implemented.
-
-### Scan acceptance and identity
-
-Logical identity is `exam-2026-{candidateId}-{shift}`. Session identity and content digest are separate. The same logical sheet/hash can be acknowledged in multiple hub sessions; different bytes for that identity create a durable conflict and HTTP 409, never overwrite an accepted sheet. Reusing image bytes under another candidate identity is not merged automatically.
-
-Batches resume at whole-image acknowledgement boundaries. An individual incomplete HTTP PUT is retried from byte zero; multipart/within-image resume is not claimed. Hash and roster association are checked before metadata acceptance. S3 object completion precedes the sheet/receipt/job transaction. A crash before commit leaves an orphan, not an acknowledged lost sheet. Retrying reconciles the deterministic digest key.
-
-The local scanning simulator generates valid PGM image bytes containing a machine-readable answers comment. This is a controlled ingestion/extraction simulator, **not real OMR or OCR**. Corrupt images are quarantined with a durable operator alert; unrelated images continue. No real personal data or third-party AI API is used.
-
-### Scoring and workflow
-
-Raw scores use integer quarter marks: correct +4, wrong -1, blank 0, dropped +4. A key may accept multiple alternative single responses. A dropped response does not count as wrong. Keys and score records reject update/delete. One immutable score exists per workflow/sheet and retains image digest, answer revision 1, scorer version and key version.
-
-An AllocationClosed event carries the activated cohort count and sorted candidate-identity digest. Assessment refuses to freeze until its received roster matches that exact manifest, even if events arrive out of order. Each workflow then freezes board roster identities. Every required sheet must be present and ready; missing/corrupt sheets remain in the denominator. The normalizer compares exact expected sheet IDs and key version, not only counts. Dead score jobs visibly block the workflow. Other jobs continue. A resume endpoint retries failed prerequisites without changing committed scores. Normalization and ready transition commit atomically; process restart discovers pending work.
-
-Population SD is used, with all candidate raw marks weighted equally overall. A zero-SD shift maps to the overall mean. Results round once to two decimals, half away from zero using deterministic JavaScript double arithmetic. This is not arbitrary-precision decimal math; stored parameters and stable traversal support repeatability, with boundary precision a stated limit. Ranking compares published rounded marks, fewer wrong answers, earlier DOB, then stable candidate ID. A revised key recalculates all shifts because overall moments couple them. Old keys, outcomes and normalizations remain available for staff comparison. Candidate-facing revision explanations/publication are deferred.
-
-### Time and privacy
-
-A restricted owner-local business-clock table and admin injection endpoint exist. Real leases/retries do not use that clock. Gateway delayed callbacks use a separate persistent simulator offset. Publication and a synchronized serving clock are not yet implemented; the existence of a clock table is not evidence of scenario 12.
-
-Demo tokens are fixed synthetic identities, not production authentication. Candidate card access derives identity from the token and never accepts another candidate ID. Redis caches immutable PDF bytes only after authorization and an authoritative active-generation lookup; Redis cannot revive a revoked card. Object storage has no host port and verifies SigV4 HMAC and rejects unsigned/forged requests before its S3 router. Local S3rver is an emulator/subset, not a production storage recommendation; unavailable MinIO image pulls prompted this free local substitution.
-
-Drizzle typed schema/query APIs are used for payment reads. Complex transactional locking remains parameterized SQL through pg. SQL-first migrations are checksummed, advisory-locked, atomic per owner and additive to the preserved scaffold; no pre-existing migration was rewritten. This is a deliberate mixed SQL/ORM approach.
+See the [validation ledger](decisions/validation.md) for exact historical and current results. The [allocation compatibility entry](allocation-decisions.md) links policy and proof details.
 
 ## Scenario status
 
-“Implemented; unverified live” is not PASS. See CHECKPOINT.md for the latest actual commands/results.
+Historical host evidence at 7a614c5 covers 12 synthetic candidates, before allocation changes. Scenario 2 originally reran no job; the allocation branch fixes this with native proof, not yet host integration. Current typecheck and 15 socket-free tests pass; the full CLI/native rerun is blocked by sandbox listen EPERM. See the [evidence ledger](decisions/validation.md). “Implemented” does not mean PASS.
 
 | Scenario | State |
 |---|---|
-| 1 timeout/duplicate/late payment | Implemented; unit HTTP test passes; live runner pending |
+| 1 timeout/duplicate/late payment | Historical host baseline PASS; provider-idempotency condition remains |
 | 2 deterministic compatible allocation | Native SQL/HTTP/verification-worker pass and tamper-failure proof; 2,000 v1 equivalence fixtures plus exhaustive oracles; full Docker/broker/900k runner pending |
 | 3 centre cancellation | Not implemented |
-| 4 card worker killed after upload | Implemented synchronized SIGKILL/lease recovery runner; live pending |
+| 4 card worker killed after upload | Historical host baseline PASS with synchronized SIGKILL/lease recovery |
 | 5 photo update urgency | Not implemented; version/priority foundations exist |
 | 6 concurrent card release | Basic status/download and byte cache; load unverified |
-| 7 interrupted/resumed duplicate batches | Implemented with hash-conflict checks; live pending |
+| 7 interrupted/resumed duplicate batches | Historical host baseline PASS at whole-image receipt boundaries; late-sheet freeze limit remains |
 | 8 human review | Quarantine/required-sheet barrier only; review UI/resolution absent |
 | 9 objections/refunds | Not implemented |
-| 10 revised key, drops, normalization | Implemented; pure arithmetic tests pass; live independent oracle pending |
-| 11 scoring crash | Implemented synchronized compute-before-commit SIGKILL runner; live pending |
-| 12 timed independent result serving | Not implemented |
+| 10 revised key, drops, normalization | Historical host baseline PASS with independent arithmetic oracle; same-key correction absent |
+| 11 scoring crash | Historical host baseline PASS with compute-before-commit SIGKILL |
+| 12 timed independent result serving | Separate unmerged extension; host prepare FAILED HTTP 409 after test pollution; scoring-down/load not run |
 | 13 notifications | Not implemented; no vendor/contact sends |
 | 14 corrections/department changes | Not implemented |
 | 15 offline attendance | Not implemented; demo roster assumes attendance |
@@ -130,7 +90,7 @@ Drizzle typed schema/query APIs are used for payment reads. Complex transactiona
 3. One seat: activated frozen cohort only; no claim for unpaid/unallocated applicants.
 4. One accepted sheet and one versioned score: logical identity/hash + immutable score keys.
 5. Mark lineage: retained digest/key/scorer/normalization graph; human answer revisions absent.
-6. Complete scoring barrier exists; timed publication absent.
+6. Complete scoring barrier exists here; timed publication is a separate unmerged extension with host scenario 12 failed.
 7. Immutable calculations exist; numbered public correction workflow absent.
 8. Current online QR pointer exists; cancellation/withdrawal flow absent.
 9. Notification invariant not implemented.
@@ -138,4 +98,4 @@ Drizzle typed schema/query APIs are used for payment reads. Complex transactiona
 
 ## AI use and limitations
 
-AI assisted architecture research, code, tests and documentation. Candidate must independently understand and explain every submitted line. The Claude CLI read-only review attempt returned `Execution error` without findings; independent supervisor review remains outstanding. No second writer was launched. No private brief or architecture report is committed. Assertions are separated from actual execution evidence. Missing simulators include SMS, WhatsApp and departments. Real result lookup load numbers, public deployment and walkthrough video are not claimed. Robust minimum completion requires the live tests to pass first.
+AI assisted architecture research, code, tests and documentation. Candidate must independently understand and explain every submitted line. Read-only policy reviews informed the ADR roadmap; recommendations are not execution evidence. The notification review attempt yielded no validated findings; its roadmap remains untested. Supervisor integration review remains outstanding. No second writer was launched. No private brief or architecture report is committed. Assertions are separated from actual execution evidence. Missing simulators include SMS, WhatsApp and departments. Real result lookup load numbers, public deployment and walkthrough video are not claimed. Robust minimum completion requires the live tests to pass first.

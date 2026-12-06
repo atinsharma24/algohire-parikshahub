@@ -1,0 +1,65 @@
+{
+  "scope": "Test isolation and documentation only; no production feature logic changed",
+  "baseCommit": "e24cef9",
+  "branch": "feature/minimum-allocation",
+  "date": "2026-12-06",
+  "checks": [
+    {
+      "command": "npm run check",
+      "exit": 0
+    },
+    {
+      "command": "npm test",
+      "exit": 1,
+      "result": "Blocked: tsx CLI IPC listen EPERM before tests"
+    },
+    {
+      "command": "node --import tsx --test tests/domain.test.ts tests/allocation-policy.test.ts tests/allocation-plan.test.ts tests/scoring.test.ts",
+      "exit": 0,
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "command": "node --import tsx scripts/native-verify.ts",
+      "exit": 1,
+      "result": "Blocked: initial loopback port probe listen EPERM; no native tests executed"
+    }
+  ],
+  "immutabilityRegression": {
+    "implemented": true,
+    "executed": false,
+    "checks": [
+      "second connection count/max unchanged before/during/after",
+      "UPDATE and DELETE rejected using separate savepoints",
+      "fixture reason preserved",
+      "finally ROLLBACK"
+    ]
+  },
+  "runtimeFixtures": "Unchanged: committed unique job/outbox/alert fixtures and unique S3 object; run in isolated namespace",
+  "productionGuardChanged": false,
+  "escalationUsed": false,
+  "dockerAccessed": false,
+  "originalCheckoutModified": false,
+  "servingExtension": {
+    "merged": false,
+    "hostScenario12": "FAILED during prepare HTTP 409 latest-key guard after fixture pollution",
+    "verifyDownExecuted": false,
+    "resultLoadExecuted": false,
+    "historicalHostLogSha256": "a4895b7e35877896e4414aab6e6445e24190b0619ab5a52acc75f38b3483bafa"
+  },
+  "limits": [
+    "Prior allocation-native passes predate this test fix",
+    "Fresh isolated PostgreSQL regression rerun required",
+    "Fresh host namespace integration and scenario 2 recomputation proof required",
+    "No scenario 12 pass or result throughput claim"
+  ],
+  "handoff": "Uncommitted reviewed diff for supervisor; no git metadata changes attempted",
+  "documentationReview": {
+    "relativeFileLinks": "pass, 28 documents",
+    "requiredADRSections": "pass, 22 ADRs",
+    "publicContentHygiene": "pass for new/restructured public docs",
+    "whitespace": "pass for tracked diff and new decision documents"
+  }
+}

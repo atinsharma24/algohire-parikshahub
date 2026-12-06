@@ -37,7 +37,7 @@ COMPOSE_PROJECT_NAME=ph-case-16 docker compose run --rm tools npm run scenario -
 
 Only run one namespace with these loopback ports active at a time; `docker compose stop` preserves its volumes. Scenario 16 injects one corrupt required image, proves 11 other sheets score and proves the result barrier stays closed. Fault controls are local admin endpoints. Workers consume a durable switch and SIGKILL themselves after object upload or score computation; Compose restarts them and the runner verifies the same job was reclaimed with a new lease. No Docker socket is mounted into any application container.
 
-Ordinary tests use only invented data. Integration tests add uniquely named fixtures and do not erase prior data. Re-running upload scenarios in an already populated namespace verifies idempotent retained state; use a fresh namespace to re-demonstrate interruption. Do not change a seed on an existing frozen logical-sheet cohort.
+Ordinary tests use only invented data. The answer-key immutability fixture now rolls back and checks visibility from a second connection; its new database regression awaits execution. Runtime integration tests still retain uniquely named jobs, poison alerts, outbox events and an S3 object: use an isolated namespace. See [test isolation and evidence](docs/decisions/0011-testing-clock.md). Re-running upload scenarios in an already populated namespace verifies idempotent retained state; use a fresh namespace to re-demonstrate interruption. Do not change a seed on an existing frozen logical-sheet cohort.
 
 ## Worker scaling and inspection
 
@@ -52,12 +52,14 @@ docker compose start score-worker
 
 ## Documents
 
-- [Solution, policy decisions, limitations and scenario matrix](docs/solution.md)
+- [Solution, requirements, limitations and scenario matrix](docs/solution.md)
+- [Architecture decision index: implemented choices and approved roadmap](docs/decisions/README.md)
+- [Validation ledger: host baseline, allocation-native and current checks](docs/decisions/validation.md)
 - [HTTP interfaces](docs/openapi.yaml)
 - [Events and queues](docs/events.md)
 - [Gateway and scanning simulators](docs/simulators.md)
 - [Operations and actual evidence limits](docs/operations.md)
 - [Current checkpoint](CHECKPOINT.md)
-- [Host verification action](ACTION_REQUIRED.md)
+- [Supervisor integration gates](docs/decisions/validation.md#remaining-gates-and-operational-limits)
 
-Walkthrough video: not recorded. Result publication/read model and genuine result-lookup load benchmark remain outstanding; the load runner refuses a health-probe substitute and has not produced result-load evidence. No push, submission, deployment or external messaging is authorized.
+Walkthrough video: not recorded. Independent timed publication exists as a **separate unmerged extension**. Its host scenario 12 preparation **failed HTTP 409** after answer-key test pollution; scoring-down verification and result-load testing did not run. The isolation fix needs a fresh database rerun; the load runner refuses a health-probe substitute and has not produced result-load evidence. No push, submission, deployment or external messaging is authorized.

@@ -1,3 +1,16 @@
+# Current review — 6 December 2026
+
+Base `e24cef9`, `feature/minimum-allocation`; sole writer. Feature freeze **20:00 IST**, official deadline **23:59 IST**. Earlier milestones below are historical and do not override this status.
+
+- Fixed answer-key immutability test with BEGIN/final ROLLBACK, savepoints around expected rejected writes, second-connection count/max before/during/after, and retained reason assertion. Production latest-key guard unchanged.
+- `npm run check`: exit 0. Socket-free allocation/scoring command: 15 passed, 0 failed. `npm test`: exit 1 at tsx IPC listen EPERM; native harness: exit 1 at initial loopback listen EPERM, before database tests. New isolation regression is **not runtime verified**; no escalation used.
+- Runtime integration fixtures still retain unique jobs/outbox/poison alerts and an S3 object. Isolating multi-connection committed effects without changing test semantics is deferred; use an isolated namespace.
+- Added [22 ADRs and index](docs/decisions/README.md), compatibility allocation links and [validation ledger](docs/decisions/validation.md). [Current exact evidence](docs/evidence/test-isolation-review.json) separates these checks from prior allocation-native 18-unit/7-integration and historical host baseline results.
+- Serving remains a **separate unmerged extension**. Its host scenario 12 prepare **FAILED HTTP 409** after test-key pollution; scoring-down and result load did not run. See [publication status](docs/publication.md). Existing polluted history is unchanged; a fresh isolated namespace is required for new proof.
+- No production feature logic changed. Original checkout, shared Docker, Git metadata/history and remote were untouched. No account/workflow policy changes, external sends, paid resources or other agents. Diff remains uncommitted for supervisor review; no new Git write attempted.
+
+---
+
 ## 2026-12-06 isolated allocation branch update
 
 Baseline `7a614c5`, branch `feature/minimum-allocation`. Added distinct durable

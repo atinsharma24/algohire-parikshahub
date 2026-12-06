@@ -1,0 +1,87 @@
+{
+  "baselineCommit": "7a614c5",
+  "evidenceKind": "supervisor host execution; read by source writer, not independently rerun",
+  "host": "local Mac, Compose, synthetic cohort",
+  "sourceLog": "host-s3-verify.log",
+  "sourceLogSha256": "247c0c11527c9f8e4d392d1b0c531bcd23f579cbbbc2e31863f03e624186575d",
+  "exitCode": 0,
+  "checks": {
+    "typecheck": "pass",
+    "unitTests": {
+      "passed": 13,
+      "failed": 0
+    },
+    "integrationTests": {
+      "passed": 4,
+      "failed": 0
+    },
+    "webBuild": "pass"
+  },
+  "scenarios": [
+    {
+      "scenario": 1,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 806,
+      "result": {
+        "providerCharges": 12,
+        "lateCallbacks": 3
+      }
+    },
+    {
+      "scenario": 2,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 318,
+      "result": {
+        "allocated": 12,
+        "inputHash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+        "outputHash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "rerunJob": null
+      }
+    },
+    {
+      "scenario": 4,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 15172,
+      "result": {
+        "cards": 12,
+        "attempts": 2
+      }
+    },
+    {
+      "scenario": 7,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 236,
+      "result": {
+        "sheets": 12,
+        "resumed": 6,
+        "duplicateBatches": 2,
+        "conflicts": 1
+      }
+    },
+    {
+      "scenario": 10,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 17404,
+      "result": {
+        "versions": 2,
+        "scoresPerVersion": 12,
+        "normalisationDigest": "9889c23bca74b2dab13322a2c462ee40d6c215906fd57c40a281767b42ec17bd"
+      }
+    },
+    {
+      "scenario": 11,
+      "passed": true,
+      "seed": 20261205
+    }
+  ],
+  "limits": [
+    "12 synthetic candidates, not 900k",
+    "No independent result publication or endpoint load measurement at baseline",
+    "Raw logs retained outside repository; no private brief or host paths copied"
+  ]
+}
