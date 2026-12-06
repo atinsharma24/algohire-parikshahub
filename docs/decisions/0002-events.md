@@ -24,6 +24,6 @@ Retries and reordering across scenarios 1/4/7/10/11; scenario 17 remains unimple
 
 ## Validation evidence
 
-`src/events.ts`, `src/broker.ts`, owner runtime migrations, `docs/events.md`; historical baseline exercises broker pipeline. Allocation-native evidence excludes broker testing. Broker delivery of the publication event awaits the host run.
+`src/events.ts`, `src/broker.ts` and owner runtime migrations implement the broker pipeline. The host baselines exercise it. Host runs carried the publication event to Serving (scenario 12 on `2163c7c`, `453b594` and `e50cd50`) and `ResultNoticeDue` pages to Delivery (scenario 13 on `453b594`). Broker restart and mixed-version behavior remain unverified. [Event catalog](../events.md) · [Validation ledger](validation.md)
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

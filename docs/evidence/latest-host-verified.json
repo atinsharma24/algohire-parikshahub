@@ -1,0 +1,334 @@
+{
+  "testedCommit": "da756014b13c7ca0b12e2f1eeed15a859da91b5f",
+  "project": "ph-serving-final-1914",
+  "exit": 0,
+  "unitPassed": 54,
+  "integrationPassed": 24,
+  "integrationSkipped": 4,
+  "scenarios": [
+    {
+      "scenario": 1,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 837,
+      "result": {
+        "providerCharges": 12,
+        "lateCallbacks": 3
+      }
+    },
+    {
+      "scenario": 2,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 643,
+      "result": {
+        "allocated": 12,
+        "inputHash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+        "outputHash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "verification": {
+          "id": "baa2e694-accc-41ca-a0c8-698be8ea393d",
+          "job_id": "256901f9-43b2-4e6f-95dc-955518f505a5",
+          "run_id": "ba5fa676-c5bc-4d94-9db3-25f15514b43f",
+          "input_hash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+          "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "stored_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "table_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "matches": true,
+          "error": null,
+          "created_at": "2026-12-06T13:45:52.707Z"
+        }
+      }
+    },
+    {
+      "scenario": 4,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 15033,
+      "result": {
+        "cards": 12,
+        "crashedJob": "0b7671f2-0e16-4f15-864a-338c410b956a",
+        "attempts": 2
+      }
+    },
+    {
+      "scenario": 7,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 429,
+      "result": {
+        "sheets": 12,
+        "resumed": 6,
+        "interruptedImage": {
+          "sheetId": "exam-2026-demo-4-shift-2",
+          "declaredBytes": 60,
+          "bytesSent": 30,
+          "shortBodyStatus": 422
+        },
+        "duplicateBatches": 2,
+        "conflicts": 1
+      }
+    },
+    {
+      "scenario": 10,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 16972,
+      "result": {
+        "versions": 2,
+        "scoresPerVersion": 12,
+        "normalisationDigest": "9889c23bca74b2dab13322a2c462ee40d6c215906fd57c40a281767b42ec17bd"
+      }
+    },
+    {
+      "scenario": 11,
+      "passed": true,
+      "crashedJob": "01fab181-83de-43f5-80f5-733223f71756",
+      "seed": 20261205
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-final-1914",
+      "phase": "prepared-before-minute",
+      "passed": true,
+      "revision": 1,
+      "publishAt": "2026-12-06T13:50:00.000Z",
+      "count": 12,
+      "snapshotDigest": "a44c4347d34fd8a87012939f28342e6d69e683dcb395dbffefc46fec5bb0911b",
+      "preparationMs": 755.5924060000001
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-final-1914",
+      "phase": "host-stop-evidence",
+      "services": [
+        {
+          "service": "assessment",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "assessment-consumer",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "assessment-relay",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "ingest-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "score-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "normalise-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "publication-worker",
+          "state": "exited",
+          "replicas": 1
+        }
+      ],
+      "sourceSha256": "8b49e5b6cba80e087042ad5a4d23575997e256a1f91aaaf91f22617d876bfeac"
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-final-1914",
+      "phase": "scoring-api-down-at-and-after-minute",
+      "passed": true,
+      "revision": 1,
+      "candidates": 12,
+      "publishedLookupAssertions": 24,
+      "elapsedMs": 103.47724999999991,
+      "expectedDigest": "ec12f76f02dbd49504fe33d4ea98d22462357eb59d73681462c4c61be73c0988"
+    }
+  ],
+  "load": [
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 1,
+      "requests": 22605,
+      "successes": 22605,
+      "errors": 0,
+      "statuses": {
+        "200": 22605
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10000.104351,
+      "rps": 2260.4764117025966,
+      "successfulRps": 2260.4764117025966,
+      "p50Ms": 0.3064199999998891,
+      "p95Ms": 0.9969270000001416,
+      "p99Ms": 2.5651080000002366,
+      "maxMs": 42.00494800000024,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 10,
+      "requests": 80900,
+      "successes": 80900,
+      "errors": 0,
+      "statuses": {
+        "200": 80900
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10000.801359,
+      "rps": 8089.351752516896,
+      "successfulRps": 8089.351752516896,
+      "p50Ms": 0.8510909999968135,
+      "p95Ms": 3.124112999999852,
+      "p99Ms": 5.7540550000012445,
+      "maxMs": 47.645919000000504,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 25,
+      "requests": 93452,
+      "successes": 93452,
+      "errors": 0,
+      "statuses": {
+        "200": 93452
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10002.824711000001,
+      "rps": 9342.560996518496,
+      "successfulRps": 9342.560996518496,
+      "p50Ms": 2.0543950000028417,
+      "p95Ms": 5.504219999998895,
+      "p99Ms": 9.0923380000022,
+      "maxMs": 35.049339000001055,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 50,
+      "requests": 51713,
+      "successes": 51713,
+      "errors": 0,
+      "statuses": {
+        "200": 51713
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10018.989367999999,
+      "rps": 5161.498640288807,
+      "successfulRps": 5161.498640288807,
+      "p50Ms": 6.1136009999972885,
+      "p95Ms": 27.342390000005253,
+      "p99Ms": 68.63478899999609,
+      "maxMs": 240.93599600000016,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 100,
+      "requests": 77598,
+      "successes": 77598,
+      "errors": 0,
+      "statuses": {
+        "200": 77598
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10012.938434000003,
+      "rps": 7749.773007342948,
+      "successfulRps": 7749.773007342948,
+      "p50Ms": 11.20094099999551,
+      "p95Ms": 23.797645999999077,
+      "p99Ms": 35.318717000001925,
+      "maxMs": 153.0533959999957,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 200,
+      "requests": 83065,
+      "successes": 83065,
+      "errors": 0,
+      "statuses": {
+        "200": 83065
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10016.387633999999,
+      "rps": 8292.909882804563,
+      "successfulRps": 8292.909882804563,
+      "p50Ms": 21.852711999999883,
+      "p95Ms": 37.16206799999782,
+      "p99Ms": 66.51118500000302,
+      "maxMs": 103.28299899999547,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    }
+  ],
+  "native": {
+    "exit": 0,
+    "passedBySuite": [
+      18,
+      2
+    ],
+    "logSha256": "b5936c73f05e7b7be96b3e0cb9798564217604dbd20dee92533a28edf1b3d21e",
+    "provenance": "Supervisor launched on clean da75601; native log has no printed SHA; isolated PostgreSQL and local S3, Redis double"
+  },
+  "logSha256": {
+    "run.log": "4b31d829ee3fde3c57b840eedb3a0c29496d77ce3161a553dad7fc455ea8d547",
+    "services.log": "811a20de100d497b1b2227e2baa58f60268b1993a0daae11ffcc8758db3107e3",
+    "scenario12-load.log": "91458749050cd7547d93f0c4307d11fb459df129c7b6ca5cd1c3cc68595de9d7",
+    "scenario12-service-state.log": "8b49e5b6cba80e087042ad5a4d23575997e256a1f91aaaf91f22617d876bfeac",
+    "scenario12-prepared.json": "12b8a7cdf4eb339ea3bf3e02ab2cb819cee9e9e13dea35aee1eca19e842f65da"
+  },
+  "limits": [
+    "12 warm synthetic candidates; shared local host",
+    "four skips in Docker, isolated native harness separate",
+    "no production SLA"
+  ]
+}

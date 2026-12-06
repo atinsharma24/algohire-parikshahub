@@ -8,4 +8,4 @@ The decision records now live in the [ADR index](decisions/README.md). Existing 
 - [0020: Future same-shift cancellation phases](decisions/0020-cancellation.md)
 - [Validation ledger and integration limits](decisions/validation.md)
 
-Allocation-native results cover the isolated PostgreSQL worker and planner fixtures. Host verification of the combined serving branch and 900,000-candidate execution remain pending. [Validation ledger](decisions/validation.md)
+Allocation-native results cover the isolated PostgreSQL worker and planner fixtures. Scenario 2 passed in the combined portless regression on `e50cd50` with a durable verification job and `matches:true`. Execution at 900,000 candidates remains unmeasured. [Validation ledger](decisions/validation.md)

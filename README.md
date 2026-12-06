@@ -2,19 +2,26 @@
 
 ParikshaHub is a local, scaled-down exam processing platform. Admissions, credentials, assessment and result serving have separate PostgreSQL roles. Independently scalable workers run allocation, PDF generation, ingestion, scoring, normalization, publication and result projection. PostgreSQL stores durable jobs and RabbitMQ carries owner events through outbox/inbox transactions.
 
-**Deployment:** not deployed; employer update waives a live URL. No paid infrastructure/API is used. **Current verification status:** see [CHECKPOINT.md](CHECKPOINT.md). Do not infer a live pass from implemented source.
+The employer waived live deployment. The demo runs locally with zero purchased infrastructure or API spend. The submission repository remains private pending Atin’s explicit consent to make it public. The walkthrough video is pending.
+
+**Release status, 6 December 2026.** Host evidence across checkpoints covers **5/5 Minimum** scenarios (1, 2, 4, 7, 10) and **5/7 additional Strong** scenarios (5, 11, 12, 13, 16). The portless regression passed on `da75601`, including the timed result outage gate. The UI polish on `f85f3fd` passed typecheck, build and 22 focused tests. [Latest host evidence](docs/evidence/latest-host-verified.json) · [UI evidence](docs/evidence/frontend-polish.json) [Validation ledger](docs/decisions/validation.md)
 
 ## One-command start
 
-With a container runtime and Compose installed:
+From the repository root with Docker running and Docker Compose available:
 
 ```sh
 docker compose up --build -d --wait
 ```
 
-This starts the local project containers, applies additive checksummed migrations, seeds 12 invented candidates and 18 seat slots across three shifts, and starts the Vite UI at http://localhost:5173. Admissions, credentials, assessment and serving listen on loopback ports 3001–3004, respectively. The standalone Credentials QR API uses loopback port 3005, Delivery uses 3006, and the synthetic notice simulator uses 3011. Infrastructure has no public host ports. The `minio` Compose service runs a private, disk-backed S3rver subset.
+Once the command finishes, open the portal at http://localhost:5173. Compose installs dependencies in the image, applies additive checksummed migrations, and seeds 12 synthetic candidates and 18 seat slots across three shifts. Admissions, Credentials, Assessment and Serving listen on loopback ports 3001–3004, respectively. The standalone Credentials QR API uses 3005, Delivery uses 3006, and the synthetic notice simulator uses 3011. Infrastructure runs on the private Compose network. The `minio` service runs a private, disk-backed S3rver subset.
 
-Demo candidate tokens are `demo-token-1` through `demo-token-12`. Use `local-admin` for staff APIs and `local-internal` for the hub and gateway callback. The UI supports candidate payment and card checks. Timed results and candidate revision history are available through the serving API.
+Demo candidate tokens are `demo-token-1` through `demo-token-12`. Use `local-admin` for staff APIs and `local-internal` for the hub and gateway callback. All tokens are synthetic fixtures, not production identity.
+
+The UI has a role switch at the top. It is a local navigation convenience, not an authorization boundary. Each owner API checks the bearer token on every request.
+
+- **Candidate portal** (`demo-token-N`): profile, fee payment, admit-card status and PDF download, photo update, QR validity check, published result and revision history. Candidates can only pay and upload a photo.
+- **Staff & scanning hub**: enter `local-admin` to view owner state, jobs and alerts, workflow details, publications and the delivery report for each revision. Enter `local-internal` as the hub token to create an upload session and resume missing sheet images. Scheduling publications, faults, reprints, clocks and notice fixtures remain admin API calls.
 
 ## Verify
 
@@ -30,7 +37,7 @@ docker compose run --rm tools npm run scenario -- 5
 
 Scenario 5 uses the candidate photo endpoint and both QR routes to verify an urgent admit-card replacement. [Credentials design and verification](docs/decisions/0019-credentials-authority.md)
 
-The runner establishes prerequisites and checks a scaled-down cohort through real HTTP APIs. `SEED=20261205` controls synthetic answers. `all` covers 1,2,4,7,10,11. A **fresh project namespace** is required for a new synchronized fault run, because completed immutable artifacts are deliberately not reset. Never remove existing volumes to get a green test.
+The runner establishes prerequisites and checks a scaled-down cohort through real HTTP APIs. `SEED=20261205` controls synthetic answers. `all` covers the five Minimum scenarios (1, 2, 4, 7, 10) and Strong scenario 11. Use a **fresh project namespace** for each new synchronized fault run so existing immutable artifacts and volumes are preserved.
 
 ```sh
 # Isolated fault run, preserving all previous volumes/data:
@@ -50,7 +57,7 @@ After Minimum verification, the supervisor can run the fresh-project scenario 12
 
 The driver uses a private Compose network and publishes no host ports. It stops its project on exit and retains its volumes and evidence. Use a new project name for each run. [Publication and host verification](docs/publication.md)
 
-Run `./scripts/verify-notices.sh` in its own fresh project for scenario 13. It runs the baseline, prepares scenario 12, and immediately verifies notifications. Both drivers retain the Git SHA, worktree status and logs under `docs/evidence/serving-host/`. [Notification verification](docs/notifications.md)
+Run `./scripts/verify-notices.sh` in its own fresh project for scenario 13. It runs the baseline, prepares scenario 12, and immediately verifies notifications. Both drivers retain the Git SHA, worktree status and logs under `docs/evidence/serving-host/`. That directory stays local; the sanitized summaries are under `docs/evidence/`. [Notification verification](docs/notifications.md)
 
 ### Authenticated admit-card benchmark
 
@@ -63,6 +70,8 @@ docker compose run --rm -e MODE=both -e LOAD_SECONDS=10 -e CONCURRENCY=1,10,25,5
 `MODE=both` (default) runs separate status and download ramps. Use `status` or `download` to time just one endpoint. `LOAD_SECONDS` sets each stage's duration (default 10), `CONCURRENCY` sets the closed-loop stages (default `10,25,50,100`), and `REQUEST_TIMEOUT_MS` defaults to 5000. Compose sets `CREDENTIALS_URL`. For a host run against the same stack, use `CREDENTIALS_URL=http://127.0.0.1:3002 npm run load:card`.
 
 Preflight checks rejected credentials, matches status to the Credentials roster, checks the candidate and card ID in each PDF, and downloads each PDF twice to establish 12 stable, distinct SHA-256 digests. Those reads warm the cache. Timed responses must match the candidate's expected status or PDF digest. Each stage emits one JSON line with HTTP status and failure counts, end-to-end latency percentiles, request rates, and verified PDF throughput. A failed preflight, failed request, or empty stage exits nonzero. These measurements cover a warm-start, 12-candidate dataset on one shared local host. Cache hits are unmeasured and entries can expire during longer ramps.
+
+The `e50cd50` host benchmark exited 0 with 425,966 successes and zero errors across ten stages. [Per-stage results](docs/decisions/validation.md#host-load-results) · [Sanitized card evidence](docs/evidence/card-load-host-verified.json)
 
 ## Worker scaling and inspection
 
@@ -88,4 +97,9 @@ docker compose start score-worker
 - [Current checkpoint](CHECKPOINT.md)
 - [Supervisor integration gates](docs/decisions/validation.md#remaining-gates-and-operational-limits)
 
-Walkthrough video is pending. Earlier host runs verified scenario 12 and result load with assessment stopped. The notification-integrated revision awaits both a fresh outage run and its first end-to-end scenario 13 run. [Validation ledger](docs/decisions/validation.md)
+## Verified status and limits
+
+- **Scenario 13 (live, `453b594`, project `ph-serving-release-n13-1830`):** passed with 12 candidates. The run had 12 SMS accepts, one forced silent drop and 2 WhatsApp fallbacks. Ten candidates were confirmed at the cutoff and 12 were confirmed at the end. There were 0 same-channel duplicates and 1 cross-channel overlap (`demo-2`). A real lease reclaim occurred. In that run scenario 12 only reached preparation. [Evidence](docs/evidence/notification-host-verified.json)
+- The `e50cd50` portless regression exited 0. Typecheck, 52/52 unit tests, 24/28 integration tests (four skipped), build and scenarios 1/2/4/7/10/11 passed. Scenario 12 passed 24 assertions with seven Assessment processes stopped. The result ramp served 421,701 verified requests with zero errors. [Sanitized regression evidence](docs/evidence/final-host-verified.json)
+- Live Chrome QA on `da75601` (candidate-provided agent report) covered desktop/mobile, keyboard, identity and QR isolation, loading, offline recovery and staff negative cases. No critical defect was observed. The subsequent UI polish `f85f3fd` fixes four usability findings and passed 22 focused tests, typecheck and build. Populated/mutating browser flows and browser recheck of the polish remain unverified. [Validation ledger](docs/decisions/validation.md)
+- Result snapshots are capped at 10,000 rows. Load used 12 warm synthetic candidates on one shared host. SMS-first delivery needs about 150 minutes to accept 900,000 notices at 100/s. Production-scale SLA and capacity-aware overflow remain unverified. [Operational limits and cost estimate](docs/operations.md)

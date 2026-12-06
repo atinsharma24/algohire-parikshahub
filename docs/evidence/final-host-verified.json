@@ -1,0 +1,325 @@
+{
+  "testedCommit": "e50cd50a434afd4989f0ab3169d33441f56bf3c1",
+  "project": "ph-serving-final-outage-1841",
+  "exit": 0,
+  "unitPassed": 52,
+  "integrationPassed": 24,
+  "integrationSkipped": 4,
+  "scenarios": [
+    {
+      "scenario": 1,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 813,
+      "result": {
+        "providerCharges": 12,
+        "lateCallbacks": 3
+      }
+    },
+    {
+      "scenario": 2,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 631,
+      "result": {
+        "allocated": 12,
+        "inputHash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+        "outputHash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "verification": {
+          "id": "c488af64-a2d5-4f88-b981-3d72e992d033",
+          "job_id": "7099e8ee-f148-4d64-ae9e-e1c202ac0be8",
+          "run_id": "712c1bc0-3227-4a98-8c5a-5f9893f20c46",
+          "input_hash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+          "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "stored_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "table_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+          "matches": true,
+          "error": null,
+          "created_at": "2026-12-06T13:12:38.256Z"
+        }
+      }
+    },
+    {
+      "scenario": 4,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 15069,
+      "result": {
+        "cards": 12,
+        "crashedJob": "5cbeff74-7c1f-47d8-9ee5-fe2a1cf9de92",
+        "attempts": 2
+      }
+    },
+    {
+      "scenario": 7,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 543,
+      "result": {
+        "sheets": 12,
+        "resumed": 6,
+        "interruptedImage": {
+          "sheetId": "exam-2026-demo-4-shift-2",
+          "declaredBytes": 60,
+          "bytesSent": 30,
+          "shortBodyStatus": 422
+        },
+        "duplicateBatches": 2,
+        "conflicts": 1
+      }
+    },
+    {
+      "scenario": 10,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 17015,
+      "result": {
+        "versions": 2,
+        "scoresPerVersion": 12,
+        "normalisationDigest": "9889c23bca74b2dab13322a2c462ee40d6c215906fd57c40a281767b42ec17bd"
+      }
+    },
+    {
+      "scenario": 11,
+      "passed": true,
+      "crashedJob": "14389af1-6f28-40ee-a07a-1887ee4e84bb",
+      "seed": 20261205
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-final-outage-1841",
+      "phase": "prepared-before-minute",
+      "passed": true,
+      "revision": 1,
+      "publishAt": "2026-12-06T13:17:00.000Z",
+      "count": 12,
+      "snapshotDigest": "44f4c52cd5131b054d9433f1dfe24ca864a6adcdc19399f30686b9dad2c81505",
+      "preparationMs": 730.8277569999999
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-final-outage-1841",
+      "phase": "host-stop-evidence",
+      "services": [
+        {
+          "service": "assessment",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "assessment-consumer",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "assessment-relay",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "ingest-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "score-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "normalise-worker",
+          "state": "exited",
+          "replicas": 1
+        },
+        {
+          "service": "publication-worker",
+          "state": "exited",
+          "replicas": 1
+        }
+      ],
+      "sourceSha256": "a829575d32a5998db01f5f6e31c7943c77977cfe2523cf5f445362738c83bbb3"
+    },
+    {
+      "scenario": 12,
+      "project": "ph-serving-final-outage-1841",
+      "phase": "scoring-api-down-at-and-after-minute",
+      "passed": true,
+      "revision": 1,
+      "candidates": 12,
+      "publishedLookupAssertions": 24,
+      "elapsedMs": 117.5945529999999,
+      "expectedDigest": "2a51b967113a3077dd49f354aabd8bbade67993a8fa57c27f5e7162a8e9b0ec0"
+    }
+  ],
+  "load": [
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 1,
+      "requests": 19945,
+      "successes": 19945,
+      "errors": 0,
+      "statuses": {
+        "200": 19945
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10000.277938,
+      "rps": 1994.4445668065991,
+      "successfulRps": 1994.4445668065991,
+      "p50Ms": 0.31966999999986,
+      "p95Ms": 1.2855530000001636,
+      "p99Ms": 3.1761119999998755,
+      "maxMs": 73.4327830000002,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 10,
+      "requests": 83722,
+      "successes": 83722,
+      "errors": 0,
+      "statuses": {
+        "200": 83722
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10000.496190000002,
+      "rps": 8371.784600419911,
+      "successfulRps": 8371.784600419911,
+      "p50Ms": 0.7944649999990361,
+      "p95Ms": 3.0319430000017746,
+      "p99Ms": 6.109638000001723,
+      "maxMs": 58.28218899999956,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 25,
+      "requests": 73367,
+      "successes": 73367,
+      "errors": 0,
+      "statuses": {
+        "200": 73367
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10002.235164000002,
+      "rps": 7335.0604936846685,
+      "successfulRps": 7335.0604936846685,
+      "p50Ms": 2.6171070000018517,
+      "p95Ms": 7.416482999997243,
+      "p99Ms": 13.439120000002731,
+      "maxMs": 108.44538799999646,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 50,
+      "requests": 79879,
+      "successes": 79879,
+      "errors": 0,
+      "statuses": {
+        "200": 79879
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10002.602501000001,
+      "rps": 7985.821689106826,
+      "successfulRps": 7985.821689106826,
+      "p50Ms": 5.311588999997184,
+      "p95Ms": 12.354901999999129,
+      "p99Ms": 22.60791099999915,
+      "maxMs": 89.76905400000396,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 100,
+      "requests": 75321,
+      "successes": 75321,
+      "errors": 0,
+      "statuses": {
+        "200": 75321
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10007.225249999996,
+      "rps": 7526.661798683909,
+      "successfulRps": 7526.661798683909,
+      "p50Ms": 11.263934000002337,
+      "p95Ms": 26.278861000006145,
+      "p99Ms": 44.98827800000436,
+      "maxMs": 157.31465899999603,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    },
+    {
+      "target": "http://serving:3004/result",
+      "model": "closed-loop",
+      "concurrency": 200,
+      "requests": 89467,
+      "successes": 89467,
+      "errors": 0,
+      "statuses": {
+        "200": 89467
+      },
+      "failures": {},
+      "errorRate": 0,
+      "elapsedMs": 10012.207502999998,
+      "rps": 8935.791629687325,
+      "successfulRps": 8935.791629687325,
+      "p50Ms": 20.228389000003517,
+      "p95Ms": 35.722154000002774,
+      "p99Ms": 52.40284399999655,
+      "maxMs": 131.10271599999396,
+      "syntheticCandidateCount": 12,
+      "scoringApiUnavailable": true,
+      "workerStopStateRequiresHostEvidence": true,
+      "node": "v22.22.0",
+      "cpuCount": 10,
+      "note": "Small warm dataset; client and services share local resources."
+    }
+  ],
+  "logSha256": {
+    "run.log": "2cc8a2ba4343e0e1a7bed1aac76fb944c6d0b542462c41f9de60aac2b27034ec",
+    "services.log": "349a7b0e96d41eabf445268c4de3f92f011961e842eb0e07cec0a57f5d54db2d",
+    "scenario12-load.log": "75fd388cb986c26719e527c6fb1a562370cbe6f7589a7295369787ddef2b22bc",
+    "scenario12-service-state.log": "a829575d32a5998db01f5f6e31c7943c77977cfe2523cf5f445362738c83bbb3",
+    "scenario12-prepared.json": "1fffd2a104beb01bab80c413997276b972eea7ea15d4daa91fe92690878f0f5d"
+  },
+  "limits": [
+    "12 warm synthetic candidates; shared local host",
+    "four integration skips require isolated databases",
+    "frontend changes after this commit separately tested"
+  ]
+}
