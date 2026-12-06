@@ -13,6 +13,7 @@ import CandidatePortal, {
   fetchCandidateResult,
   fetchCandidateRevisions,
   fetchCardStatus,
+  generateUuid,
   inspectPngBytes,
   resolvePhotoIdempotencyKey,
   submitExamPayment,
@@ -227,4 +228,30 @@ test('checkPublicQr calls /credentials/qr/{id} without Authorization header', as
   assert.deepEqual(await checkPublicQr('550e8400-e29b-41d4-a716-446655440000', undefined, qrFetch), {
     valid: true,
   });
+});
+
+test('photo fingerprint hashes the selected bytes with SHA-256 and generates a UUID v4', async () => {
+  const input = new TextEncoder().encode('xabcx').subarray(1, 4);
+  assert.equal(
+    await computeFileFingerprint(input),
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  );
+  assert.match(generateUuid(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+});
+
+test('photo preparation requires Web Crypto and explains how to recover when it is unavailable', async (t) => {
+  t.mock.getter(globalThis, 'crypto', () => undefined);
+  const instructions = /HTTPS or http:\/\/localhost/;
+  await assert.rejects(computeFileFingerprint(new Uint8Array([1, 2, 3])), instructions);
+  assert.throws(generateUuid, instructions);
+});
+
+test('card reconciliation sends an uncached status request and forwards cancellation', async () => {
+  const { signal } = new AbortController();
+  const status = await fetchCardStatus('demo-token-1', signal, async (_input, init) => {
+    assert.equal(init?.signal, signal);
+    assert.equal(init?.cache, 'no-store');
+    return Response.json({ state: 'replacement-queued', id: 'current-card', version: 2 });
+  });
+  assert.deepEqual(status, { kind: 'replacement-queued', id: 'current-card', version: 2 });
 });
