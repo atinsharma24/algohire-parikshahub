@@ -1,14 +1,20 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  acceptedRecipients, api, isRecord, parseManifest, readUploadStatus, sha256File,
+  StaffApiError, uploadPath, type JsonRecord, type UploadEntry, type UploadStatus,
+} from './staff-api.js';
 import './staff-hub.css';
 
-type JsonRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function rows(value: unknown): JsonRecord[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-function array(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
+function field(value: unknown, key: string): unknown {
+  return isRecord(value) ? value[key] : undefined;
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function text(value: unknown, fallback = '-'): string {
@@ -17,46 +23,43 @@ function text(value: unknown, fallback = '-'): string {
   return String(value);
 }
 
-async function readResponse(response: Response): Promise<unknown> {
-  const raw = await response.text();
-  if (!response.ok) {
-    if (response.status === 401) throw new Error('401 Unauthorized');
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (isRecord(parsed) && typeof parsed.error === 'string') throw new Error(parsed.error);
-        throw new Error(JSON.stringify(parsed));
-      } catch (error) {
-        if (error instanceof Error && error.message !== raw) throw error;
-        throw new Error(raw);
-      }
-    }
-    throw new Error(`Request failed (${response.status})`);
-  }
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return raw;
-  }
+const owners = [
+  { key: 'admissions', label: 'Admissions', countField: 'payments', countLabel: 'payments' },
+  { key: 'credentials', label: 'Credentials', countField: null, countLabel: 'card records' },
+  { key: 'assessment', label: 'Assessment', countField: 'roster', countLabel: 'roster entries' },
+  { key: 'serving', label: 'Serving', countField: 'revisions', countLabel: 'revisions' },
+] as const;
+
+const overviewEndpoints = [
+  ...owners.flatMap(({ key }) => [
+    { key, path: `/${key}/admin/state` },
+    { key: `${key}-jobs`, path: `/${key}/admin/jobs` },
+  ]),
+  { key: 'publications', path: '/assessment/publications' },
+];
+
+function count(value: unknown): number | string {
+  return Array.isArray(value) ? value.length : 'Unavailable';
 }
 
-async function api(path: string, token: string, options: RequestInit = {}): Promise<unknown> {
-  const headers = new Headers(options.headers);
-  headers.set('Authorization', `Bearer ${token}`);
-  if (options.body && typeof options.body === 'string') headers.set('Content-Type', 'application/json');
-  const response = await fetch(path, { ...options, headers });
-  return readResponse(response);
-}
-
-function getRows(value: unknown): JsonRecord[] {
-  if (Array.isArray(value)) return value.filter(isRecord);
-  if (isRecord(value)) {
-    for (const key of ['jobs', 'alerts', 'faults', 'rows', 'roster', 'sheets', 'workflows', 'allocations', 'payments', 'runs', 'verifications', 'publications']) {
-      if (Array.isArray(value[key])) return value[key].filter(isRecord);
-    }
-  }
-  return [];
+function useRequestScope() {
+  const scope = useRef({ generation: 0, controller: null as AbortController | null });
+  const generation = scope.current.generation;
+  useEffect(() => () => scope.current.controller?.abort(), []);
+  return {
+    begin() {
+      // A handler from an earlier render cannot start work in a new scope.
+      if (generation !== scope.current.generation) return;
+      scope.current.controller?.abort();
+      const controller = new AbortController();
+      scope.current.controller = controller;
+      return controller.signal;
+    },
+    reset() {
+      scope.current.generation++;
+      scope.current.controller?.abort();
+    },
+  };
 }
 
 function Table({ columns, rows, empty = 'No records' }: {
@@ -70,7 +73,7 @@ function Table({ columns, rows, empty = 'No records' }: {
       <table className="sh-table">
         <thead><tr>{columns.map(column => <th key={column.key}>{column.label}</th>)}</tr></thead>
         <tbody>{rows.map((row, index) => (
-          <tr key={String(row.id ?? row.candidate_id ?? row.sheetId ?? row.revision ?? index)}>
+          <tr key={`${row.id ?? row.candidate_id ?? row.sheetId ?? row.revision ?? ''}-${index}`}>
             {columns.map(column => <td key={column.key} title={text(row[column.key])}>{text(row[column.key])}</td>)}
           </tr>
         ))}</tbody>
@@ -103,202 +106,232 @@ function Panel({ title, loading, error, onRetry, children }: {
   );
 }
 
-type UploadEntry = { sheetId: string; candidateId: string; shift: string; sha256: string };
-
-async function sha256File(file: File): Promise<string> {
-  const bytes = await file.arrayBuffer();
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-
 export default function StaffHub() {
   const [active, setActive] = useState<'overview' | 'upload' | 'delivery'>('overview');
   const [adminToken, setAdminToken] = useState('');
   const [hubToken, setHubToken] = useState('');
 
   const [overviewLoading, setOverviewLoading] = useState(false);
-  const [overviewError, setOverviewError] = useState('');
   const [overview, setOverview] = useState<Record<string, unknown>>({});
-  const overviewRequest = useRef(0);
+  const [ownerErrors, setOwnerErrors] = useState<Record<string, string>>({});
+  const overviewRequest = useRequestScope();
+  const [workflowId, setWorkflowId] = useState('');
+  const [workflowLoading, setWorkflowLoading] = useState(false);
+  const [workflowError, setWorkflowError] = useState('');
+  const [workflow, setWorkflow] = useState<JsonRecord | null>(null);
+  const workflowRequest = useRequestScope();
 
-  const loadOverview = useCallback(async () => {
-    if (!adminToken) {
-      setOverviewError('Enter the synthetic admin token to load owner states.');
-      setOverview({});
-      return;
-    }
-    const requestId = ++overviewRequest.current;
+  function clearWorkflow(id = '') {
+    workflowRequest.reset();
+    setWorkflowId(id);
+    setWorkflowLoading(false);
+    setWorkflowError('');
+    setWorkflow(null);
+  }
+
+  async function loadOverview() {
+    if (!adminToken) return;
+    const signal = overviewRequest.begin();
+    if (!signal) return;
+    clearWorkflow();
     setOverviewLoading(true);
-    setOverviewError('');
-    const owners = ['admissions', 'credentials', 'assessment', 'serving'] as const;
-    const next: Record<string, unknown> = {};
-    try {
-      const requests = await Promise.all([
-        ...owners.map(async owner => [owner, await api(`/${owner}/admin/state`, adminToken)] as const),
-        ...owners.map(async owner => [`${owner}-jobs`, await api(`/${owner}/admin/jobs`, adminToken)] as const),
-        ['publications', await api('/assessment/publications', adminToken)] as const,
-      ]);
-      if (requestId !== overviewRequest.current) return;
-      requests.forEach(([key, value]) => { next[key] = value; });
-      setOverview(next);
-    } catch (error) {
-      if (requestId === overviewRequest.current) setOverviewError(error instanceof Error ? error.message : String(error));
-    } finally {
-      if (requestId === overviewRequest.current) setOverviewLoading(false);
-    }
-  }, [adminToken]);
-
-  useEffect(() => {
-    overviewRequest.current++;
-    setOverviewLoading(false);
-    setOverviewError(adminToken ? '' : 'Enter the synthetic admin token to load owner states.');
     setOverview({});
-  }, [adminToken]);
+    setOwnerErrors({});
+    const results = await Promise.allSettled(
+      overviewEndpoints.map(({ path }) => api(path, adminToken, { signal })),
+    );
+    if (signal.aborted) return;
+    const next: Record<string, unknown> = {};
+    const errors: Record<string, string> = {};
+    results.forEach((result, index) => {
+      const { key } = overviewEndpoints[index];
+      if (result.status === 'fulfilled') next[key] = result.value;
+      else errors[key] = message(result.reason);
+    });
+    setOverview(next);
+    setOwnerErrors(errors);
+    setOverviewLoading(false);
+  }
+
+  async function loadWorkflow(id: string) {
+    if (!adminToken) return;
+    const signal = workflowRequest.begin();
+    if (!signal) return;
+    setWorkflowId(id);
+    setWorkflow(null);
+    setWorkflowError('');
+    setWorkflowLoading(Boolean(id));
+    if (!id) return;
+    try {
+      const detail = await api(`/assessment/workflows/${encodeURIComponent(id)}`, adminToken, { signal });
+      if (!isRecord(detail) || detail.id !== id) throw new Error('Invalid workflow detail response');
+      if (!signal.aborted) setWorkflow(detail);
+    } catch (error) {
+      if (!signal.aborted) setWorkflowError(message(error));
+    } finally {
+      if (!signal.aborted) setWorkflowLoading(false);
+    }
+  }
 
   const [sessionId, setSessionId] = useState('');
   const [hub, setHub] = useState('');
   const [manifestText, setManifestText] = useState('[]');
   const [uploadLoading, setUploadLoading] = useState(false);
   const [uploadError, setUploadError] = useState('');
-  const [uploadStatus, setUploadStatus] = useState<JsonRecord | null>(null);
-  const [missingFiles, setMissingFiles] = useState<Record<string, File>>({});
-  const [sheetResults, setSheetResults] = useState<Record<string, string>>({});
-  const uploadRequest = useRef(0);
+  const [uploadStatus, setUploadStatus] = useState<UploadStatus | null>(null);
+  const [missingFiles, setMissingFiles] = useState<Record<string, File | undefined>>({});
+  const uploadRequest = useRequestScope();
 
-  const parseManifest = useCallback((): UploadEntry[] => {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(manifestText);
-    } catch {
-      throw new Error('Manifest must be valid JSON');
-    }
-    if (!Array.isArray(parsed)) throw new Error('Manifest must be a JSON array');
-    const seen = new Set<string>();
-    return parsed.map((entry, index) => {
-      if (!isRecord(entry)) throw new Error(`Manifest entry ${index + 1} must be an object`);
-      const sheetId = typeof entry.sheetId === 'string' ? entry.sheetId : '';
-      const candidateId = typeof entry.candidateId === 'string' ? entry.candidateId : '';
-      const shift = typeof entry.shift === 'string' ? entry.shift : '';
-      const sha256 = typeof entry.sha256 === 'string' ? entry.sha256 : '';
-      if (!sheetId || !candidateId || !shift || !/^[a-fA-F0-9]{64}$/.test(sha256)) {
-        throw new Error(`Manifest entry ${index + 1} requires sheetId, candidateId, shift and a 64-character sha256`);
-      }
-      if (seen.has(sheetId)) throw new Error(`Duplicate sheet identity: ${sheetId}`);
-      seen.add(sheetId);
-      return { sheetId, candidateId, shift, sha256: sha256.toLowerCase() };
-    });
-  }, [manifestText]);
-
-  const getUploadStatus = useCallback(async (session: string) => {
-    if (!hubToken) throw new Error('Enter the synthetic hub/internal token');
-    return await api(`/assessment/uploads/${encodeURIComponent(session)}`, hubToken) as JsonRecord;
-  }, [hubToken]);
-
-  const submitManifest = async () => {
-    const requestId = ++uploadRequest.current;
+  function clearUpload() {
+    uploadRequest.reset();
+    setUploadLoading(false);
     setUploadError('');
     setUploadStatus(null);
-    setSheetResults({});
+    setMissingFiles({});
+  }
+
+  async function loadUploadStatus(register = false) {
+    if (!hubToken) return;
+    const signal = uploadRequest.begin();
+    if (!signal) return;
+    const session = sessionId.trim();
+    setUploadLoading(true);
+    setUploadError('');
+    let registerError = '';
     try {
-      if (!hubToken) throw new Error('Enter the synthetic hub/internal token');
-      if (!sessionId.trim() || !hub.trim()) throw new Error('Session ID and hub are required');
-      const manifest = parseManifest();
-      setUploadLoading(true);
-      await api('/assessment/uploads', hubToken, {
-        method: 'POST',
-        body: JSON.stringify({ sessionId: sessionId.trim(), hub: hub.trim(), manifest }),
-      });
-      if (requestId !== uploadRequest.current) return;
-      const status = await getUploadStatus(sessionId.trim());
-      if (requestId !== uploadRequest.current) return;
+      uploadPath(session);
+      if (register) {
+        if (!hub.trim() || hub.trim().length > 100) throw new Error('Enter a hub identifier of up to 100 characters');
+        const manifest = parseManifest(manifestText);
+        setUploadStatus(null);
+        setMissingFiles({});
+        try {
+          await api('/assessment/uploads', hubToken, {
+            method: 'POST', signal,
+            body: JSON.stringify({ sessionId: session, hub: hub.trim(), manifest }),
+          });
+        } catch (error) {
+          registerError = message(error);
+        }
+      } else {
+        setUploadStatus(null);
+        setMissingFiles({});
+      }
+      if (signal.aborted) return;
+      const status = await readUploadStatus(session, hubToken, signal);
+      if (signal.aborted) return;
       setUploadStatus(status);
+      if (registerError) setUploadError(`Registration response failed. Showing the session’s recorded receipts. ${registerError}`);
     } catch (error) {
-      if (requestId === uploadRequest.current) setUploadError(error instanceof Error ? error.message : String(error));
+      if (!signal.aborted) setUploadError([registerError, message(error)].filter(Boolean).join(' · '));
     } finally {
-      if (requestId === uploadRequest.current) setUploadLoading(false);
+      if (!signal.aborted) setUploadLoading(false);
     }
-  };
+  }
 
-  const refreshUploadStatus = async () => {
-    if (!sessionId.trim()) {
-      setUploadError('Enter a session ID');
-      return;
-    }
-    setUploadLoading(true);
-    setUploadError('');
-    try {
-      setUploadStatus(await getUploadStatus(sessionId.trim()) as JsonRecord);
-    } catch (error) {
-      setUploadError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setUploadLoading(false);
-    }
-  };
-
-  const uploadSheet = async (entry: UploadEntry, file: File) => {
+  async function uploadSheet(entry: UploadEntry, file: File) {
+    if (!hubToken || uploadLoading || !uploadStatus?.missing.includes(entry) ||
+        uploadStatus.sessionId !== sessionId.trim()) return;
+    const signal = uploadRequest.begin();
+    if (!signal) return;
+    const session = uploadStatus.sessionId;
     setUploadError('');
     setUploadLoading(true);
-    setSheetResults(previous => ({ ...previous, [entry.sheetId]: 'Uploading...' }));
     try {
-      if (!hubToken) throw new Error('Enter the synthetic hub/internal token');
-      if (!sessionId.trim()) throw new Error('Enter a session ID');
-      if (file.size > 2 * 1024 * 1024) throw new Error('Image exceeds the 2 MiB limit');
       const digest = await sha256File(file);
-      if (digest !== entry.sha256.toLowerCase()) {
+      if (signal.aborted) return;
+      if (digest !== entry.sha256) {
         throw new Error(`SHA256 mismatch for ${entry.sheetId}: file ${digest}, manifest ${entry.sha256}`);
       }
-      const response = await fetch(`/assessment/uploads/${encodeURIComponent(sessionId.trim())}/${encodeURIComponent(entry.sheetId)}`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${hubToken}`, 'Content-Type': 'application/octet-stream' },
-        body: file,
-      });
-      await readResponse(response);
-      setSheetResults(previous => ({ ...previous, [entry.sheetId]: `Uploaded (${digest})` }));
-      setUploadStatus(await getUploadStatus(sessionId.trim()) as JsonRecord);
+      let writeError = '';
+      try {
+        await api(`${uploadPath(session)}/${encodeURIComponent(entry.sheetId)}`, hubToken, {
+          method: 'PUT', signal, headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+        });
+      } catch (error) {
+        writeError = message(error);
+      }
+      if (signal.aborted) return;
+      // An interrupted response can follow a committed write. Use receipts to decide what is still missing.
+      try {
+        const status = await readUploadStatus(session, hubToken, signal);
+        if (signal.aborted) return;
+        setUploadStatus(status);
+        if (status.missing.some(item => item.sheetId === entry.sheetId)) {
+          setUploadError(writeError || `No upload receipt for ${entry.sheetId}. Retry the image.`);
+        } else {
+          setMissingFiles(previous => ({ ...previous, [entry.sheetId]: undefined }));
+          if (writeError) setUploadError(`Receipt verified for ${entry.sheetId}. Upload response: ${writeError}`);
+        }
+      } catch (error) {
+        if (signal.aborted) return;
+        setUploadStatus(null);
+        setMissingFiles({});
+        setUploadError(`${writeError ? `${writeError}. ` : ''}Could not verify receipts. Use Check received before retrying. ${message(error)}`);
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setSheetResults(previous => ({ ...previous, [entry.sheetId]: `Failed: ${message}` }));
-      setUploadError(message);
+      if (!signal.aborted) setUploadError(message(error));
     } finally {
-      setUploadLoading(false);
+      if (!signal.aborted) setUploadLoading(false);
     }
-  };
-
-  const missing = array(uploadStatus?.missing).filter(isRecord) as JsonRecord[];
+  }
 
   const [revision, setRevision] = useState('');
   const [deliveryLoading, setDeliveryLoading] = useState(false);
   const [deliveryError, setDeliveryError] = useState('');
+  const [deliveryUnavailable, setDeliveryUnavailable] = useState(false);
   const [delivery, setDelivery] = useState<JsonRecord | null>(null);
+  const deliveryRequest = useRequestScope();
 
-  const loadDelivery = async () => {
-    if (!adminToken) {
-      setDeliveryError('Enter the synthetic admin token');
-      return;
-    }
+  function clearDelivery() {
+    deliveryRequest.reset();
+    setDeliveryLoading(false);
+    setDeliveryError('');
+    setDeliveryUnavailable(false);
+    setDelivery(null);
+  }
+
+  function changeAdminToken(token: string) {
+    overviewRequest.reset();
+    setOverviewLoading(false);
+    setOverview({});
+    setOwnerErrors({});
+    clearWorkflow();
+    clearDelivery();
+    setAdminToken(token);
+  }
+
+  async function loadDelivery() {
+    if (!adminToken) return;
+    const signal = deliveryRequest.begin();
+    if (!signal) return;
     const trimmed = revision.trim();
-    if (!/^[1-9]\d*$/.test(trimmed)) {
+    setDeliveryError('');
+    setDeliveryUnavailable(false);
+    setDelivery(null);
+    if (!/^[1-9]\d*$/.test(trimmed) || !Number.isSafeInteger(Number(trimmed))) {
       setDeliveryError('Enter a positive publication revision');
+      setDeliveryLoading(false);
       return;
     }
     setDeliveryLoading(true);
-    setDeliveryError('');
-    setDelivery(null);
     try {
-      setDelivery(await api(`/delivery/admin/notices/${encodeURIComponent(trimmed)}`, adminToken) as JsonRecord);
+      const report = await api(`/delivery/admin/notices/${encodeURIComponent(trimmed)}`, adminToken, { signal });
+      if (!isRecord(report) || report.revision !== Number(trimmed)) throw new Error('Invalid delivery report response');
+      if (!signal.aborted) setDelivery(report);
     } catch (error) {
-      setDeliveryError(error instanceof Error ? error.message : String(error));
+      if (signal.aborted) return;
+      if (error instanceof StaffApiError && error.status === 404 && /No released notice audience/i.test(error.message)) {
+        setDeliveryUnavailable(true);
+      } else {
+        setDeliveryError(message(error));
+      }
     } finally {
-      setDeliveryLoading(false);
+      if (!signal.aborted) setDeliveryLoading(false);
     }
-  };
+  }
 
-  const ownerCards = [
-    { key: 'admissions', label: 'Admissions', state: 'admissions' },
-    { key: 'credentials', label: 'Credentials', state: 'credentials' },
-    { key: 'assessment', label: 'Assessment', state: 'assessment' },
-    { key: 'serving', label: 'Serving', state: 'serving' },
-  ];
+  const missing = uploadStatus?.missing ?? [];
 
   return (
     <main className="staff-hub">
@@ -309,18 +342,18 @@ export default function StaffHub() {
         </div>
         <div className="sh-token-grid">
           <label>Admin / internal token
-            <input type="password" value={adminToken} onChange={event => setAdminToken(event.target.value)} placeholder="Synthetic admin token" autoComplete="off" />
+            <input type="password" value={adminToken} onChange={event => changeAdminToken(event.target.value)} placeholder="Synthetic admin token" autoComplete="off" />
           </label>
           <label>Hub upload token
-            <input type="password" value={hubToken} onChange={event => setHubToken(event.target.value)} placeholder="Synthetic internal token" autoComplete="off" />
+            <input type="password" value={hubToken} onChange={event => { clearUpload(); setHubToken(event.target.value); }} placeholder="Synthetic internal token" autoComplete="off" />
           </label>
         </div>
       </header>
 
       <nav className="sh-tabs" aria-label="Staff portal sections">
-        <button className={active === 'overview' ? 'active' : ''} onClick={() => setActive('overview')}>Operations overview</button>
+        <button className={active === 'overview' ? 'active' : ''} onClick={() => { setMissingFiles({}); setActive('overview'); }}>Operations overview</button>
         <button className={active === 'upload' ? 'active' : ''} onClick={() => setActive('upload')}>Hub upload</button>
-        <button className={active === 'delivery' ? 'active' : ''} onClick={() => setActive('delivery')}>Delivery</button>
+        <button className={active === 'delivery' ? 'active' : ''} onClick={() => { setMissingFiles({}); setActive('delivery'); }}>Delivery</button>
       </nav>
 
       {active === 'overview' && (
@@ -331,61 +364,106 @@ export default function StaffHub() {
               {overviewLoading ? 'Loading...' : 'Load overview'}
             </button>
           </div>
-          {overviewError && <div className="sh-error" role="alert">{overviewError}</div>}
           {overviewLoading && <div className="sh-loading" role="status">Loading owner states...</div>}
-          {!overviewLoading && !overviewError && Object.keys(overview).length === 0 && (
+          {!overviewLoading && Object.keys(overview).length + Object.keys(ownerErrors).length === 0 && (
             <div className="sh-empty sh-empty-large">Enter a synthetic admin token, then load the overview.</div>
           )}
-          {!overviewLoading && Object.keys(overview).length > 0 && (
+          {!overviewLoading && Object.keys(overview).length + Object.keys(ownerErrors).length > 0 && (
             <>
               <div className="sh-owner-grid">
-                {ownerCards.map(owner => {
-                  const state = isRecord(overview[owner.state]) ? overview[owner.state] : overview[owner.state];
-                  const jobs = isRecord(overview[`${owner.key}-jobs`]) ? overview[`${owner.key}-jobs`] : {};
-                  const jobRows = isRecord(jobs) ? array(jobs.jobs).filter(isRecord) as JsonRecord[] : [];
-                  const alerts = isRecord(jobs) ? array(jobs.alerts).filter(isRecord) as JsonRecord[] : [];
+                {owners.map(owner => {
+                  const state = overview[owner.key];
+                  const jobKey = `${owner.key}-jobs`;
+                  const jobs = field(overview[jobKey], 'jobs');
+                  const alerts = field(overview[jobKey], 'alerts');
                   return (
-                    <Panel key={owner.key} title={owner.label} onRetry={loadOverview} loading={false}>
+                    <Panel key={owner.key} title={owner.label} onRetry={loadOverview}>
                       <div className="sh-stat-row">
-                        <div className="sh-stat"><strong>{getRows(state).length}</strong><span>state records</span></div>
-                        <div className="sh-stat"><strong>{jobRows.length}</strong><span>jobs</span></div>
-                        <div className="sh-stat"><strong>{alerts.length}</strong><span>alerts</span></div>
+                        <div className="sh-stat"><strong>{count(owner.countField ? field(state, owner.countField) : state)}</strong><span>{owner.countLabel}</span></div>
+                        <div className="sh-stat"><strong>{count(jobs)}</strong><span>jobs</span></div>
+                        <div className="sh-stat"><strong>{count(alerts)}</strong><span>alerts</span></div>
                       </div>
-                      {alerts.length > 0 && <Table columns={[{ key: 'reason', label: 'Alert' }, { key: 'kind', label: 'Kind' }]} rows={alerts} />}
-                      {jobRows.length > 0 && <Table columns={[{ key: 'id', label: 'Job' }, { key: 'kind', label: 'Type' }, { key: 'state', label: 'Status' }, { key: 'attempts', label: 'Attempts' }]} rows={jobRows} empty="No jobs" />}
+                      {ownerErrors[owner.key] && <div className="sh-error" role="alert">State: {ownerErrors[owner.key]}</div>}
+                      {ownerErrors[jobKey] && <div className="sh-error" role="alert">Jobs and alerts: {ownerErrors[jobKey]}</div>}
+                      {rows(alerts).length > 0 && <Table columns={[
+                        { key: 'reason', label: 'Alert' }, { key: 'job_id', label: 'Job' }, { key: 'created_at', label: 'Created at' },
+                      ]} rows={rows(alerts)} />}
+                      {rows(jobs).length > 0 && <Table columns={[
+                        { key: 'id', label: 'Job' }, { key: 'kind', label: 'Type' }, { key: 'state', label: 'Status' }, { key: 'attempts', label: 'Attempts' },
+                      ]} rows={rows(jobs)} />}
                     </Panel>
                   );
                 })}
               </div>
-              <Panel title="Assessment detail" onRetry={loadOverview}>
+              <Panel title="Assessment detail" onRetry={loadOverview} error={ownerErrors.assessment}>
                 {isRecord(overview.assessment) ? (
-                  <div className="sh-detail-grid">
-                    <div><h3>Roster</h3><Table columns={[{ key: 'candidate_id', label: 'Candidate' }, { key: 'shift', label: 'Shift' }]} rows={array(overview.assessment && isRecord(overview.assessment) ? overview.assessment.roster : []).filter(isRecord) as JsonRecord[]} empty="No roster" /></div>
-                    <div><h3>Sheets</h3><Table columns={[{ key: 'id', label: 'Sheet' }, { key: 'candidate_id', label: 'Candidate' }, { key: 'state', label: 'State' }]} rows={array(isRecord(overview.assessment) ? overview.assessment.sheets : []).filter(isRecord) as JsonRecord[]} empty="No sheets" /></div>
-                    <div><h3>Conflicts</h3><Table columns={[{ key: 'sheet_id', label: 'Sheet' }, { key: 'reason', label: 'Reason' }]} rows={array(isRecord(overview.assessment) ? overview.assessment.conflicts : []).filter(isRecord) as JsonRecord[]} empty="No conflicts" /></div>
-                    <div><h3>Workflows</h3><Table columns={[{ key: 'id', label: 'Workflow' }, { key: 'state', label: 'State' }, { key: 'key_version', label: 'Key' }]} rows={array(isRecord(overview.assessment) ? overview.assessment.workflows : []).filter(isRecord) as JsonRecord[]} empty="No workflows" /></div>
-                  </div>
+                  <>
+                    <div className="sh-detail-grid">
+                      <div><h3>Roster</h3><Table columns={[{ key: 'candidate_id', label: 'Candidate' }, { key: 'shift', label: 'Shift' }]} rows={rows(overview.assessment.roster)} empty="No roster" /></div>
+                      <div><h3>Sheets</h3><Table columns={[{ key: 'id', label: 'Sheet' }, { key: 'candidate_id', label: 'Candidate' }, { key: 'state', label: 'State' }]} rows={rows(overview.assessment.sheets)} empty="No sheets" /></div>
+                      <div><h3>Conflicts</h3><Table columns={[{ key: 'sheet_id', label: 'Sheet' }, { key: 'reason', label: 'Reason' }]} rows={rows(overview.assessment.conflicts)} empty="No conflicts" /></div>
+                      <div>
+                        <h3>Workflows</h3><Table columns={[{ key: 'id', label: 'Workflow' }, { key: 'state', label: 'State' }, { key: 'key_version', label: 'Key' }]} rows={rows(overview.assessment.workflows)} empty="No workflows" />
+                        {rows(overview.assessment.workflows).length > 0 && (
+                          <label>Inspect workflow
+                            <select value={workflowId} onChange={event => void loadWorkflow(event.target.value)}>
+                              <option value="">Select a workflow</option>
+                              {rows(overview.assessment.workflows).map(row => (
+                                <option key={String(row.id)} value={String(row.id)}>{text(row.id)}</option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                    {workflowId && <Panel title="Workflow detail" loading={workflowLoading} error={workflowError} onRetry={() => void loadWorkflow(workflowId)}>
+                      {workflow && (
+                        <div className="sh-detail-grid">
+                          <div>
+                            <h3>Unresolved sheets</h3>
+                            <Table columns={[{ key: 'sheetId', label: 'Sheet' }, { key: 'candidateId', label: 'Candidate' }, { key: 'shift', label: 'Shift' }, { key: 'state', label: 'State' }]} rows={rows(workflow.missing)} empty={Array.isArray(workflow.missing) ? 'No unresolved sheets' : 'Unresolved sheets unavailable'} />
+                          </div>
+                          <div>
+                            <h3>Scores</h3>
+                            <Table columns={[{ key: 'sheet_id', label: 'Sheet' }, { key: 'quarters', label: 'Quarter points' }, { key: 'wrong', label: 'Wrong' }, { key: 'key_version', label: 'Key' }]} rows={rows(workflow.scores)} empty={Array.isArray(workflow.scores) ? 'No scores' : 'Scores unavailable'} />
+                          </div>
+                          <div>
+                            <h3>Normalisation</h3>
+                            {isRecord(workflow.normalisation) ? (
+                              <>
+                                <div className="sh-table-wrap"><pre>{JSON.stringify(workflow.normalisation.parameters, null, 2)}</pre></div>
+                                <Table columns={[{ key: 'rank', label: 'Rank' }, { key: 'candidateId', label: 'Candidate' }, { key: 'shift', label: 'Shift' }, { key: 'normalised', label: 'Normalised score' }]} rows={rows(workflow.normalisation.results)} empty={Array.isArray(workflow.normalisation.results) ? 'No normalised results' : 'Normalised results unavailable'} />
+                                <p>Digest {text(workflow.normalisation.digest)}</p>
+                              </>
+                            ) : <div className="sh-empty">{workflow.normalisation === null ? 'Normalisation pending' : 'Normalisation unavailable'}</div>}
+                          </div>
+                        </div>
+                      )}
+                    </Panel>}
+                  </>
                 ) : <div className="sh-empty">Assessment state unavailable</div>}
               </Panel>
               <div className="sh-detail-grid sh-detail-bottom">
-                <Panel title="Admissions" onRetry={loadOverview}>
+                <Panel title="Admissions" onRetry={loadOverview} error={ownerErrors.admissions}>
                   {isRecord(overview.admissions) ? (
                     <>
-                      <h3>Payments</h3><Table columns={[{ key: 'candidate_id', label: 'Candidate' }, { key: 'state', label: 'State' }]} rows={array(overview.admissions.payments).filter(isRecord) as JsonRecord[]} empty="No payments" />
-                      <h3>Allocations</h3><Table columns={[{ key: 'candidate_id', label: 'Candidate' }, { key: 'shift', label: 'Shift' }]} rows={array(overview.admissions.allocations).filter(isRecord) as JsonRecord[]} empty="No allocations" />
+                      <h3>Payments</h3><Table columns={[{ key: 'candidate_id', label: 'Candidate' }, { key: 'state', label: 'State' }]} rows={rows(overview.admissions.payments)} empty="No payments" />
+                      <h3>Allocations</h3><Table columns={[{ key: 'candidate_id', label: 'Candidate' }, { key: 'shift', label: 'Shift' }]} rows={rows(overview.admissions.allocations)} empty="No allocations" />
+                      <h3>Allocation runs</h3><Table columns={[{ key: 'id', label: 'Run' }, { key: 'policy', label: 'Policy' }, { key: 'input_hash', label: 'Input hash' }, { key: 'output_hash', label: 'Output hash' }]} rows={rows(overview.admissions.runs)} empty={Array.isArray(overview.admissions.runs) ? 'No allocation runs' : 'Allocation runs unavailable'} />
+                      <h3>Allocation verifications</h3><Table columns={[{ key: 'run_id', label: 'Run' }, { key: 'job_id', label: 'Job' }, { key: 'matches', label: 'Matches' }, { key: 'error', label: 'Error' }]} rows={rows(overview.admissions.verifications)} empty={Array.isArray(overview.admissions.verifications) ? 'No allocation verifications' : 'Allocation verifications unavailable'} />
                     </>
                   ) : <div className="sh-empty">State unavailable</div>}
                 </Panel>
-                <Panel title="Credentials" onRetry={loadOverview}>
-                  <Table columns={[{ key: 'candidate_id', label: 'Candidate' }, { key: 'state', label: 'State' }, { key: 'version', label: 'Version' }]} rows={array(overview.credentials).filter(isRecord) as JsonRecord[]} empty="No credentials" />
+                <Panel title="Credentials" onRetry={loadOverview} error={ownerErrors.credentials}>
+                  <Table columns={[{ key: 'candidate_id', label: 'Candidate' }, { key: 'state', label: 'State' }, { key: 'version', label: 'Version' }]} rows={rows(overview.credentials)} empty={Array.isArray(overview.credentials) ? 'No credentials' : 'State unavailable'} />
                 </Panel>
-                <Panel title="Publications" onRetry={loadOverview}>
-                  <Table columns={[{ key: 'revision', label: 'Revision' }, { key: 'workflow_id', label: 'Workflow' }, { key: 'publish_at', label: 'Publish at' }]} rows={array(overview.publications).filter(isRecord) as JsonRecord[]} empty="No publications" />
+                <Panel title="Publications" onRetry={loadOverview} error={ownerErrors.publications}>
+                  <Table columns={[{ key: 'revision', label: 'Revision' }, { key: 'workflow_id', label: 'Workflow' }, { key: 'publish_at', label: 'Publish at' }]} rows={rows(overview.publications)} empty={Array.isArray(overview.publications) ? 'No publications' : 'Publications unavailable'} />
                 </Panel>
-                <Panel title="Serving" onRetry={loadOverview}>
+                <Panel title="Serving" onRetry={loadOverview} error={ownerErrors.serving}>
                   {isRecord(overview.serving) ? (
                     <>
-                      <h3>Revisions</h3><Table columns={[{ key: 'revision', label: 'Revision' }, { key: 'workflow_id', label: 'Workflow' }, { key: 'count', label: 'Count' }]} rows={array(overview.serving.revisions).filter(isRecord) as JsonRecord[]} empty="No revisions" />
+                      <h3>Revisions</h3><Table columns={[{ key: 'revision', label: 'Revision' }, { key: 'workflow_id', label: 'Workflow' }, { key: 'count', label: 'Count' }]} rows={rows(overview.serving.revisions)} empty={Array.isArray(overview.serving.revisions) ? 'No revisions' : 'Revisions unavailable'} />
                       <p className="sh-clock">Clock: {text(overview.serving.clock)}</p>
                     </>
                   ) : <div className="sh-empty">State unavailable</div>}
@@ -401,45 +479,43 @@ export default function StaffHub() {
           <div className="sh-toolbar"><div><h1>Hub upload</h1><p>Register a board-issued manifest, verify the exact image digest, then upload</p></div></div>
           <Panel title="Upload manifest">
             <div className="sh-form-grid">
-              <label>Session ID<input value={sessionId} onChange={event => setSessionId(event.target.value)} placeholder="Board session ID" /></label>
+              <label>Session ID<input value={sessionId} onChange={event => { clearUpload(); setSessionId(event.target.value); }} placeholder="Board session ID" /></label>
               <label>Hub<input value={hub} onChange={event => setHub(event.target.value)} placeholder="Hub identifier" /></label>
             </div>
             <label className="sh-manifest-label">Manifest JSON
               <textarea value={manifestText} onChange={event => setManifestText(event.target.value)} spellCheck={false} rows={8} />
             </label>
             <div className="sh-actions">
-              <button className="sh-button" onClick={submitManifest} disabled={uploadLoading || !hubToken}>Register manifest</button>
-              <button className="sh-button sh-button-secondary" onClick={refreshUploadStatus} disabled={uploadLoading || !hubToken}>Check received</button>
+              <button className="sh-button" onClick={() => void loadUploadStatus(true)} disabled={uploadLoading || !hubToken}>Register manifest</button>
+              <button className="sh-button sh-button-secondary" onClick={() => void loadUploadStatus()} disabled={uploadLoading || !hubToken}>Check received</button>
             </div>
+            <p className="sh-clock">To resume an interrupted upload, enter the session ID and hub token, then check received receipts.</p>
           </Panel>
           {uploadLoading && <div className="sh-loading" role="status">Working...</div>}
           {uploadError && <div className="sh-error" role="alert">{uploadError}</div>}
           {uploadStatus && (
             <Panel title="Upload status">
               <div className="sh-stat-row">
-                <div className="sh-stat"><strong>{text(uploadStatus.received, '0')}</strong><span>received</span></div>
+                <div className="sh-stat"><strong>{uploadStatus.received}</strong><span>received</span></div>
                 <div className="sh-stat"><strong>{missing.length}</strong><span>missing</span></div>
               </div>
               {missing.length === 0 ? (
                 <div className="sh-success">All manifest sheets have upload receipts.</div>
               ) : (
                 <div className="sh-upload-list">
-                  {missing.map(entry => {
-                    if (!isRecord(entry)) return null;
-                    const sheetId = text(entry.sheetId, '');
-                    const manifestEntry = parseManifest().find(item => item.sheetId === sheetId);
-                    return (
-                      <div className="sh-upload-row" key={sheetId}>
-                        <div><strong>{sheetId}</strong><span>{text(entry.candidateId)} / shift {text(entry.shift)}</span></div>
-                        <input aria-label={`Image for ${sheetId}`} type="file" onChange={event => {
-                          const file = event.target.files?.[0];
-                          if (file) setMissingFiles(previous => ({ ...previous, [sheetId]: file }));
-                        }} />
-                        <button className="sh-button sh-button-secondary sh-button-small" disabled={uploadLoading || !missingFiles[sheetId]} onClick={() => manifestEntry && missingFiles[sheetId] && uploadSheet(manifestEntry, missingFiles[sheetId])}>Upload image</button>
-                        {sheetResults[sheetId] && <span className="sh-result">{sheetResults[sheetId]}</span>}
-                      </div>
-                    );
-                  })}
+                  {missing.map(entry => (
+                    <div className="sh-upload-row" key={entry.sheetId}>
+                      <div><strong>{entry.sheetId}</strong><span>{entry.candidateId} / shift {entry.shift}</span><span>SHA-256 {entry.sha256}</span></div>
+                      <input aria-label={`Image for ${entry.sheetId}`} type="file" disabled={uploadLoading} onChange={event => {
+                        const file = event.target.files?.[0];
+                        setMissingFiles(previous => ({ ...previous, [entry.sheetId]: file }));
+                      }} />
+                      <button className="sh-button sh-button-secondary sh-button-small" disabled={uploadLoading || !missingFiles[entry.sheetId]} onClick={() => {
+                        const file = missingFiles[entry.sheetId];
+                        if (file) void uploadSheet(entry, file);
+                      }}>Upload image</button>
+                    </div>
+                  ))}
                 </div>
               )}
             </Panel>
@@ -452,22 +528,23 @@ export default function StaffHub() {
           <div className="sh-toolbar"><div><h1>Delivery evidence</h1><p>Provider acceptance is separate from candidate confirmation</p></div></div>
           <Panel title="Release revision">
             <div className="sh-inline-form">
-              <label>Revision<input inputMode="numeric" value={revision} onChange={event => setRevision(event.target.value)} placeholder="1" /></label>
+              <label>Revision<input inputMode="numeric" value={revision} onChange={event => { clearDelivery(); setRevision(event.target.value); }} placeholder="1" /></label>
               <button className="sh-button" onClick={loadDelivery} disabled={deliveryLoading || !adminToken}>Inspect revision</button>
             </div>
           </Panel>
           {deliveryLoading && <div className="sh-loading" role="status">Loading delivery evidence...</div>}
           {deliveryError && <div className="sh-error" role="alert">{deliveryError}</div>}
+          {deliveryUnavailable && <div className="sh-empty" role="status">404 · No released audience for this revision</div>}
           {delivery && (
-            <Panel title={`Revision ${text(delivery.revision)}`} onRetry={loadDelivery}>
+            <Panel title={`Revision ${text(delivery.revision)}`} onRetry={loadDelivery} loading={deliveryLoading}>
               <div className="sh-stat-row">
-                <div className="sh-stat"><strong>{text(delivery.expectedCount, '0')}</strong><span>expected</span></div>
-                <div className="sh-stat"><strong>{text(delivery.intentCount, '0')}</strong><span>intents</span></div>
-                <div className="sh-stat"><strong>{text(delivery.confirmed, '0')}</strong><span>confirmed</span></div>
-                <div className="sh-stat"><strong>{text(delivery.missingIntents, '0')}</strong><span>missing intents</span></div>
+                <div className="sh-stat"><strong>{text(delivery.expectedCount, 'Unavailable')}</strong><span>expected</span></div>
+                <div className="sh-stat"><strong>{text(delivery.intentCount, 'Unavailable')}</strong><span>intents</span></div>
+                <div className="sh-stat"><strong>{text(acceptedRecipients(delivery), 'Unavailable')}</strong><span>provider-accepted recipients</span></div>
+                <div className="sh-stat"><strong>{text(delivery.confirmed, 'Unavailable')}</strong><span>confirmed</span></div>
+                <div className="sh-stat"><strong>{text(delivery.missingIntents, 'Unavailable')}</strong><span>missing intents</span></div>
               </div>
-              {delivery.audienceComplete === false && <div className="sh-error">The released audience is incomplete; no released audience may be available.</div>}
-              {deliveryError === '' && array(delivery.candidates).length === 0 && <div className="sh-empty">No released audience for this revision</div>}
+              {delivery.audienceComplete === false && <div className="sh-error">The released audience is incomplete. Review the recorded intents and the expected audience size.</div>}
               <Table
                 columns={[
                   { key: 'candidateId', label: 'Candidate' },
@@ -476,8 +553,8 @@ export default function StaffHub() {
                   { key: 'confirmedAt', label: 'Confirmed at' },
                   { key: 'deliveredAt', label: 'Delivered at' },
                 ]}
-                rows={array(delivery.candidates).filter(isRecord) as JsonRecord[]}
-                empty="No candidates"
+                rows={rows(delivery.candidates)}
+                empty={Array.isArray(delivery.candidates) ? "No recorded candidate intents" : "Candidate intents unavailable"}
               />
             </Panel>
           )}
