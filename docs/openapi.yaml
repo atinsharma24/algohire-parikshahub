@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: ParikshaHub local interfaces
-  version: 0.2.0
-  description: Synthetic local fixtures only. Choose the owning server for each tagged operation. No publication or department endpoint is implemented.
+  version: 0.3.0
+  description: Synthetic local fixtures. Choose the owning server for each tagged operation.
 servers:
   - url: http://localhost:3001
     description: Admissions
@@ -10,6 +10,8 @@ servers:
     description: Credentials
   - url: http://localhost:3003
     description: Assessment
+  - url: http://localhost:3004
+    description: Independent serving
 security:
   - bearerAuth: []
 paths:
@@ -222,11 +224,84 @@ paths:
         - {$ref: '#/components/parameters/workflow'}
       responses:
         '200': {description: Resumed; immutable completed scores retained}
+  /publications:
+    post:
+      tags: [assessment]
+      summary: Admin declares a ready workflow key final and immutably schedules a numbered publication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, workflowId, publishAt, reason, finalKey]
+              properties:
+                revision: {type: integer, minimum: 1, description: Consecutive revision starting at 1}
+                workflowId: {type: string, format: uuid}
+                publishAt: {type: string, format: date-time, description: Future whole UTC minute; immutable}
+                reason: {type: string, minLength: 1, maxLength: 1000}
+                finalKey: {const: true, description: Explicit board final-key declaration for this publication}
+      responses:
+        '202': {description: Retained immutable schedule and durable publication job; identical retry returns same schedule}
+        '400': {description: Invalid minute or missing final-key declaration}
+        '401': {description: Admin token required}
+        '409': {description: Incomplete normalization, revision gap, old key, immutable conflict or past schedule}
+    get:
+      tags: [assessment]
+      summary: Admin publication schedules; not a candidate result route
+      responses:
+        '200': {description: Numbered immutable schedules}
+        '401': {description: Admin token required}
+  /result:
+    get:
+      tags: [serving]
+      summary: Authenticated candidate's own active result from an independent database
+      description: All query parameters rejected. One database statement chooses the latest complete eligible revision using serving's clock. No scoring API/database dependency. Cache-Control no-store.
+      responses:
+        '200':
+          description: Candidate's own published result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateResult'}
+        '202':
+          description: Before publication. Returns candidateId and status unpublished.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidateId, status]
+                additionalProperties: false
+                properties:
+                  candidateId: {type: string}
+                  status: {const: unpublished}
+        '400': {description: Candidate or revision selectors are forbidden}
+        '401': {description: Invalid synthetic candidate token}
+  /result/revisions:
+    get:
+      tags: [serving]
+      summary: Only this candidate's already published revision history, marks, outcomes and reasons
+      description: Staged revisions are hidden; query parameters rejected. Returns candidateId and revisions array, empty before first release.
+      responses:
+        '200':
+          description: Candidate-scoped eligible revision history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidateId, revisions]
+                properties:
+                  candidateId: {type: string}
+                  revisions:
+                    type: array
+                    items: {$ref: '#/components/schemas/CandidateResult'}
+        '400': {description: Selectors forbidden}
+        '401': {description: Invalid candidate token}
   /admin/state:
     get:
       summary: Admin owner-local domain snapshot for the scenario runner
       responses:
-        '200': {description: Admissions payments/allocations/runs; credentials active cards; assessment roster/sheets/conflicts/workflows}
+        '200': {description: Admissions payments/allocations/runs; credentials active cards; assessment roster/sheets/conflicts/workflows; serving revision metadata and effective clock}
   /admin/jobs:
     get:
       summary: Admin owner-local durable jobs, alerts and fault cut evidence
@@ -261,7 +336,8 @@ paths:
               properties:
                 at: {type: [string, 'null'], format: date-time}
       responses:
-        '200': {description: Configured time; publication not yet implemented}
+        '200': {description: Configured owner time; serving rejects backwards movement including premature unfreeze}
+        '409': {description: Serving clock would move backwards}
 components:
   securitySchemes:
     bearerAuth:
@@ -280,6 +356,29 @@ components:
       required: true
       schema: {type: string, format: uuid}
   schemas:
+    CandidateResult:
+      type: object
+      required: [candidateId, revision, previousRevision, reason, publishAt, keyVersion, normalisationDigest, normalised, rank, quarters, wrong, outcomes, sheetId, imageDigest, answerVersion, scorerVersion, shift]
+      properties:
+        candidateId: {type: string}
+        revision: {type: integer}
+        previousRevision: {type: [integer, 'null']}
+        reason: {type: string}
+        publishAt: {type: string, format: date-time}
+        keyVersion: {type: integer}
+        normalisationDigest: {type: string}
+        normalised: {type: number}
+        rank: {type: integer}
+        quarters: {type: integer}
+        wrong: {type: integer}
+        outcomes:
+          type: array
+          items: {enum: [correct, wrong, blank, dropped]}
+        sheetId: {type: string}
+        imageDigest: {type: string}
+        answerVersion: {type: integer}
+        scorerVersion: {type: string}
+        shift: {type: string}
     SheetManifest:
       type: object
       required: [sheetId, candidateId, shift, sha256]

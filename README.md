@@ -1,6 +1,6 @@
 # ParikshaHub
 
-Local recruitment-exam core: admissions/payments/allocation, credentials and assessment are three independently deployable services with separate PostgreSQL roles. Background allocation, PDF, ingestion, scoring and normalization workers use durable PostgreSQL jobs; RabbitMQ carries owner events through outbox/inbox transactions.
+ParikshaHub is a local, scaled-down exam processing platform. Admissions, credentials, assessment and result serving have separate PostgreSQL roles. Independently scalable workers run allocation, PDF generation, ingestion, scoring, normalization, publication and result projection. PostgreSQL stores durable jobs and RabbitMQ carries owner events through outbox/inbox transactions.
 
 **Deployment:** not deployed; employer update waives a live URL. No paid infrastructure/API is used. **Current verification status:** see [CHECKPOINT.md](CHECKPOINT.md). Do not infer a live pass from implemented source.
 
@@ -12,9 +12,9 @@ With a container runtime and Compose installed:
 docker compose up --build -d --wait
 ```
 
-This starts only local project containers, applies additive checksummed migrations, seeds 12 invented candidates and 18 seat slots across three shifts, and starts the Vite UI at http://localhost:5173. API ports: admissions 3001, credentials 3002, assessment 3003, loopback only. Infrastructure has no public host ports. `minio` is the retained Compose storage service name; its implementation is a private, disk-backed S3rver subset after the original MinIO image became unavailable.
+This starts the local project containers, applies additive checksummed migrations, seeds 12 invented candidates and 18 seat slots across three shifts, and starts the Vite UI at http://localhost:5173. Admissions, credentials, assessment and serving listen on loopback ports 3001–3004, respectively. Infrastructure has no public host ports. The `minio` Compose service runs a private, disk-backed S3rver subset.
 
-Demo candidate tokens: `demo-token-1` … `demo-token-12`. Admin: `local-admin`. Hub/gateway callback: `local-internal`. These are intentionally public local fixtures, not real credentials. UI supports candidate payment/card checks. Staff workflows use the documented APIs.
+Demo candidate tokens are `demo-token-1` through `demo-token-12`. Use `local-admin` for staff APIs and `local-internal` for the hub and gateway callback. The UI supports candidate payment and card checks. Timed results and candidate revision history are available through the serving API.
 
 ## Verify
 
@@ -37,7 +37,15 @@ COMPOSE_PROJECT_NAME=ph-case-16 docker compose run --rm tools npm run scenario -
 
 Only run one namespace with these loopback ports active at a time; `docker compose stop` preserves its volumes. Scenario 16 injects one corrupt required image, proves 11 other sheets score and proves the result barrier stays closed. Fault controls are local admin endpoints. Workers consume a durable switch and SIGKILL themselves after object upload or score computation; Compose restarts them and the runner verifies the same job was reclaimed with a new lease. No Docker socket is mounted into any application container.
 
-Ordinary tests use only invented data. The answer-key immutability fixture now rolls back and checks visibility from a second connection; its new database regression awaits execution. Runtime integration tests still retain uniquely named jobs, poison alerts, outbox events and an S3 object: use an isolated namespace. See [test isolation and evidence](docs/decisions/0011-testing-clock.md). Re-running upload scenarios in an already populated namespace verifies idempotent retained state; use a fresh namespace to re-demonstrate interruption. Do not change a seed on an existing frozen logical-sheet cohort.
+Ordinary tests use only invented data. The answer-key immutability fixture rolls back and checks visibility from a second connection. Runtime integration tests retain uniquely named jobs, poison alerts, outbox events and an S3 object, so use an isolated namespace. For a new interruption demonstration or a different seed, use a fresh namespace. [Test isolation](docs/decisions/0011-testing-clock.md)
+
+After Minimum verification, the supervisor can run the fresh-project scenario 12 driver. It runs the baseline suite, prepares the timed release, stops assessment processes, compares every result with its expected response, and benchmarks authenticated `/result` requests while assessment is down.
+
+```sh
+./scripts/verify-serving.sh ph-serving-run-01
+```
+
+The driver uses a private Compose network and publishes no host ports. It stops its project on exit and retains its volumes and evidence. Use a new project name for each run. [Publication and host verification](docs/publication.md)
 
 ## Worker scaling and inspection
 
@@ -57,9 +65,10 @@ docker compose start score-worker
 - [Validation ledger: host baseline, allocation-native and current checks](docs/decisions/validation.md)
 - [HTTP interfaces](docs/openapi.yaml)
 - [Events and queues](docs/events.md)
+- [Timed results and scenario 12 verification](docs/publication.md)
 - [Gateway and scanning simulators](docs/simulators.md)
 - [Operations and actual evidence limits](docs/operations.md)
 - [Current checkpoint](CHECKPOINT.md)
 - [Supervisor integration gates](docs/decisions/validation.md#remaining-gates-and-operational-limits)
 
-Walkthrough video: not recorded. Independent timed publication exists as a **separate unmerged extension**. Its host scenario 12 preparation **failed HTTP 409** after answer-key test pollution; scoring-down verification and result-load testing did not run. The isolation fix needs a fresh database rerun; the load runner refuses a health-probe substitute and has not produced result-load evidence. No push, submission, deployment or external messaging is authorized.
+Walkthrough video is pending. The earlier host attempt failed before publication with HTTP 409 after answer-key test pollution. The integrated source and fresh driver await a host run. Scenario 12 and result-load evidence remain pending. [Validation ledger](docs/decisions/validation.md)

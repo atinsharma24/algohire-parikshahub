@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 export const admissions=process.env.ADMISSIONS_URL||'http://localhost:3001';
 export const credentials=process.env.CREDENTIALS_URL||'http://localhost:3002';
 export const assessment=process.env.ASSESSMENT_URL||'http://localhost:3003';
+export const serving=process.env.SERVING_URL||'http://localhost:3004';
 export const gateway=process.env.GATEWAY_URL||'http://localhost:3010';
 export const pause=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 export async function request(base:string,path:string,token='local-admin',body?:unknown,method?:string){

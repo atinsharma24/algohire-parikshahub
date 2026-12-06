@@ -4,7 +4,7 @@ Status: **Approved roadmap, not implemented**. Recorded 6 December 2026.
 
 ## Context
 
-One workflow per key and one normalization per workflow currently prevent an honest same-key normalization correction; the separate serving extension also requires newer keys.
+One workflow per key and one normalization per workflow currently prevent an honest same-key normalization correction; the integrated serving path also requires newer keys.
 
 ## Decision
 

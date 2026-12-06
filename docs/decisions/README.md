@@ -1,6 +1,6 @@
 # Architecture decisions
 
-This index describes this allocation worktree at `e24cef9` plus the reviewed test/documentation diff. **Implemented** means source exists, not that every scenario passed. **Approved, not implemented** is roadmap only. The serving implementation is a separate unmerged extension; scenario 12 failed host preparation. No feature implementation is authorized by this index.
+This index describes the integrated allocation and serving source. Implementation status records which code exists, while the validation ledger records the environment and outcomes of completed runs. Scenario 12 awaits a fresh-project host run after the earlier preparation failure.
 
 Feature freeze: **6 December 2026, 20:00 IST**. Official deadline: **23:59 IST**. Prioritize verified Minimum behavior before further features.
 
@@ -15,7 +15,7 @@ Feature freeze: **6 December 2026, 20:00 IST**. Official deadline: **23:59 IST**
 | [0007](0007-payments.md) | Monotonic fee evidence and reconciliation | Implemented baseline; extensions approved, not implemented |
 | [0008](0008-storage-privacy.md) | Private S3 objects and disposable Redis cache | Implemented local boundary |
 | [0009](0009-scans-scoring.md) | Resumable scans and immutable scoring barrier | Implemented baseline with known limits |
-| [0010](0010-publication-extension.md) | Independent timed result serving | Separate implemented extension; unmerged; host scenario 12 FAILED |
+| [0010](0010-publication-extension.md) | Independent timed result serving | Integrated; fresh-project host verification pending |
 | [0011](0011-testing-clock.md) | Test isolation, operational time and evidence scope | Immutability fix implemented; database rerun blocked by sandbox |
 | [0012](0012-zero-sd.md) | Versioned zero-SD policy and anomaly alert | Existing mapping implemented; anomaly alert approved, not implemented |
 | [0013](0013-joint-rank.md) | Joint displayed rank and versioned stable position | Approved, not implemented |

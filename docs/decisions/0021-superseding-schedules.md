@@ -4,7 +4,7 @@ Status: **Approved, not implemented**. Recorded 6 December 2026.
 
 ## Context
 
-The separate serving extension withholds late preparation but cannot recover an immutable missed schedule.
+The integrated serving path withholds late preparation. Recovery from a missed schedule remains roadmap work.
 
 ## Decision
 
@@ -16,7 +16,7 @@ Editing the original minute hides history. Rescheduling only upstream can race a
 
 ## Consequences
 
-Needs an additive schedule chain and idempotent resume job; staged/already released revisions cannot be postponed by this path. Never delete schedules or move clocks backwards. Current separate extension has none of this recovery.
+Needs an additive schedule chain and idempotent resume job; staged/already released revisions cannot be postponed by this path. Never delete schedules or move clocks backwards.
 
 ## Scenario and invariant
 
@@ -24,6 +24,6 @@ Invariant 6 and scenario 12 recovery; superseding a missed schedule must expose 
 
 ## Validation evidence
 
-Read-only separate serving late-preparation check and immutable schedule were reviewed. Pending: miss at T+1, all unpublished at T2−1ms/all visible at T2, stale predecessor conflict, original-event replay, staging-vs-supersede race and unchanged snapshot digest.
+The late-preparation check and immutable schedule are in the integrated serving source. Pending: miss at T+1, all unpublished at T2−1ms/all visible at T2, stale predecessor conflict, original-event replay, staging-vs-supersede race and unchanged snapshot digest.
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

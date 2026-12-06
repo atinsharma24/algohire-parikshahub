@@ -9,3 +9,7 @@ coverage/
 # Local supervisor handoff and raw machine paths; never publish these.
 ACTION_REQUIRED.md
 docs/evidence/*.log
+
+# Retained synthetic host fixture; summarize measurements separately.
+docs/evidence/scenario12-prepared.json
+docs/evidence/serving-host/

@@ -1,4 +1,16 @@
-# Current review — 6 December 2026
+# Serving integration — 6 December 2026
+
+Branch `feature/serving-results`, based on `0defe1d`. Feature freeze **20:00 IST** and official deadline **23:59 IST**. Later sections record earlier work.
+
+- Integrated result publication and serving from the 26-file verified source manifest. Allocation v2, its verification worker and the rollback fixture remain intact. All 14 historical migrations are byte-identical. The latest-key publication guard matches the verified source.
+- The earlier host attempt failed with HTTP 409 at scenario 12 preparation because an immutable test key exceeded the completed workflow key. The fresh driver uses a unique project, image and evidence directory with no host port bindings. It runs the baseline scenarios after integration tests, then tests timed release and result lookup while assessment is stopped.
+- Typecheck, web build, 18 socket-free tests, shell syntax, static Compose configuration and OpenAPI checks passed. Mocked script checks exercised both scenario phases and validated the load runner with synthetic responses. The full unit suite had three blocked loopback tests. The native harness stopped at its first loopback probe. Fresh integrated PostgreSQL, RabbitMQ projection, live timed release, scoring outage and result measurements remain pending.
+- Git could not create the linked-worktree index lock under the sandbox. The reviewed integration remains as working-tree changes.
+- Optional scoring refinements were deferred at the serving runtime gate. [Current evidence](docs/evidence/serving-integration.json) · [Historical evidence](docs/evidence/serving-local-verification.json) · [Host verification procedure](docs/publication.md)
+
+---
+
+# Earlier immutability review — 6 December 2026
 
 Base `e24cef9`, `feature/minimum-allocation`; sole writer. Feature freeze **20:00 IST**, official deadline **23:59 IST**. Earlier milestones below are historical and do not override this status.
 

@@ -4,11 +4,13 @@ Zero incremental expenditure: all dependencies, databases, RabbitMQ, Redis and o
 
 ## Verified commands
 
-See CHECKPOINT.md for the latest execution ledger. At this documentation milestone: host baseline install succeeded; independently `npm run check`, 12 unit/domain/HTTP/S3 tests, `npm run build`, and Compose configuration validation pass. Full Compose build was blocked by the sandbox writing Buildx activity under `~/.docker`. ACTION_REQUIRED.md gives the supervisor command. A real local S3 HTTP roundtrip and privacy gate passed; live DB, broker, kill/restart and load evidence is still pending. Native PostgreSQL initdb was also denied shared memory; no settings were changed. No throughput numbers are invented.
+Baseline `7a614c5`: supervisor host verification exit 0, typecheck, 13 unit tests, four integration tests, build, and scaled scenarios 1/2/4/7/10/11 PASS. Raw logs remain outside Git; [sanitized record](evidence/baseline-7a614c5.json) contains source SHA-256. Historical sandbox failures remain in CHECKPOINT.md and are not the current baseline status.
+
+The integrated serving build has local static and socket-free evidence. The fresh host procedure runs scenario 12 in a portless Compose project. It stops assessment during the load test and retains evidence and volumes when it stops the project. [Host procedure](publication.md) · [Current checks](decisions/validation.md)
 
 ## Scaling and limits
 
-Result-day average demand is about 556 lookups/s (2 million/hour). It is a requirement calculation, not a measured capacity. A result read model/serving service is not yet implemented, so no result lookup benchmark or service-down availability is claimed. The load runner now refuses health probes and requires RESULTS_URL, varied authenticated identities, concurrent requests, percentiles and error counts. Because result serving is absent it has not been run and no result-load figures exist.
+The result-day demand averages about 556 lookups/s (2 million/hour). Serving reads indexed, immutable candidate projections from its own database and clock. The API and projection worker scale separately from the scoring workers. The host driver verifies release at T−1ms, T and T+60s, then collects authenticated `/result` latency and successful throughput during the assessment outage. Actual throughput and the saturation point remain pending.
 
 Cards at 900k/48h average about 5.2 downloads/s; peak is unspecified. PDF generation is bounded by CPU and object writes; add card workers after measuring one-worker service time. Redis caches immutable artifact bytes after owner authorization and active-version checks. Cache failure falls back to S3. Cache is never the job authority.
 

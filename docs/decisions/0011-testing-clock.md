@@ -8,7 +8,7 @@ An immutable high-version test key committed to the scenario database caused the
 
 ## Decision
 
-Run the immutability fixture inside BEGIN/final ROLLBACK. Wrap each expected rejected UPDATE/DELETE in a savepoint, restore transaction state, and verify the original reason survives. A second connection compares count/max before, during and after: the fixture must never be externally visible. Keep production guards untouched. Business clock injection is owner-local; leases/retries use real database time. Fresh scenario namespaces preserve immutable history.
+Run the immutability fixture inside BEGIN/final ROLLBACK. Wrap each expected rejected UPDATE/DELETE in a savepoint, restore transaction state, and verify the original reason survives. A second connection compares count/max before, during and after: the fixture must never be externally visible. Keep production guards untouched. Business clock injection is owner-local, and leases and retries use real database time. Serving rejects clock rewind, including early unfreeze. The host driver uses a fresh project and runs integration tests before the scenarios in that project.
 
 ## Alternatives
 
@@ -24,6 +24,6 @@ Protects scenario 12 prerequisites and immutability negative controls. Scenarios
 
 ## Validation evidence
 
-`tests/integration/immutability.test.ts`, `tests/integration/runtime.test.ts`, `src/runtime-api.ts`, `src/jobs.ts`, `scripts/native-verify.ts`. Current typecheck and 15 socket-free tests pass; npm test and native harness fail on listen EPERM before completion. See current validation record; new PostgreSQL regression has not run.
+`tests/integration/immutability.test.ts`, `tests/integration/runtime.test.ts`, `src/runtime-api.ts`, `src/jobs.ts`, `scripts/native-verify.ts`. The current native harness hit listen EPERM before database startup. The integration suite retains the second-connection rollback check and adds a separate test that an unscored newer key blocks publication. Both need runtime verification in the combined source.
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

@@ -8,7 +8,7 @@ Payments, card generation and scoring have different failure and scaling boundar
 
 ## Decision
 
-Admissions owns applicants, fee state, slots and allocation; credentials owns card generations and active pointers; assessment owns sheets, keys, scores and normalization. Each has a separate PostgreSQL role/database. APIs, relays, consumers and each worker kind run as separate processes from one image. Owner-local SQL includes parameterized pg transactions and Drizzle payment reads; migrations are checksummed and atomic per owner.
+Admissions owns applicants, fee state, slots and allocation. Credentials owns card generations and active pointers. Assessment owns sheets, keys, scores, normalization and publication requests. Serving owns projected results and the candidate release clock. Each owner has a separate PostgreSQL role and database. APIs, relays, consumers and each worker kind run as separate processes from one image. Owner-local SQL includes parameterized pg transactions and Drizzle payment reads; migrations are checksummed and atomic per owner.
 
 ## Alternatives
 
@@ -16,7 +16,7 @@ A shared database would permit cross-owner coupling. A service per worker would 
 
 ## Consequences
 
-Broker-delivered facts replace cross-database reads. One local database server/host remains a shared failure domain. The separate serving extension is described in ADR 0010 and is unmerged here.
+Broker-delivered facts replace cross-database reads. One local database server/host remains a shared failure domain. Serving answers eligible reads from its own database during an assessment outage. Scenario 12 host proof remains pending. [Timed result serving](0010-publication-extension.md)
 
 ## Scenario and invariant
 

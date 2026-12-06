@@ -1,0 +1,129 @@
+{
+  "branch": "feature/serving-results",
+  "baseCommit": "0defe1d",
+  "recordedAt": "2026-12-06T15:42:52+05:30",
+  "historicalSourceManifest": "serving-local-verification.json",
+  "historicalManifestSha256": "6706f302422c99ff674f005c4d8ca8a5eae005c8f04f1862b450dccd473df685",
+  "incomingHashesVerified": 26,
+  "incomingFilesRetainedByteIdentical": 16,
+  "incomingFilesMergedOrUpdated": [
+    ".dockerignore",
+    ".gitignore",
+    "compose.yaml",
+    "scripts/load.ts",
+    "scripts/native-verify.ts",
+    "scripts/scenario.ts",
+    "scripts/scenario12.ts",
+    "scripts/verify-serving.sh",
+    "src/main.ts",
+    "tests/integration/publication.test.ts"
+  ],
+  "sourceSha256": {
+    ".dockerignore": "53cde9c3caffe9ef00d4bc4617c5ea9a39ec461244ca393193fd574f306c01dc",
+    ".gitignore": "8a8d90c762622c86ddd3369671e0f31385119337e039d711318b361f916697cf",
+    "compose.yaml": "1a02a8112232c0df938a608e0f60b5c17bd791c09ebbb17381855879296f61fe",
+    "infra/add-serving.sql": "5ad8bc7ee4fd36da1209fdb14103004b869773c819fd21a9100fbb9e712991f0",
+    "infra/init.sql": "09f44fff2b9eb599e9a8ee904f5663b46d774eb68cb86253126c4e214edb612d",
+    "migrations/assessment/0005_publications.sql": "8f6d37834bd217acf14b33e271ebf1e4c788b92b8345a0e415c340e5e4ee30e6",
+    "migrations/serving/0001_runtime.sql": "337c3a054e1cee077a830aec7a9f2513c8bb811308e5da399643c918881fe486",
+    "migrations/serving/0002_results.sql": "34bbfcb78ab0059d80e1e8a56a07c2835d623f0e5590effe5d7db380af7a473b",
+    "scripts/client.ts": "b3ce31c5c1028950edd9d1ebe982f3a92849cbb06b0e4ec866f3d000b527d220",
+    "scripts/load.ts": "f53b99fb0eb3218558bf3dea98f16d93d2e3adb2745f63b1be279a1b34ec50e1",
+    "scripts/native-verify.ts": "a3e179a3fd7dfe0d4e0b3650f27c4b2ba6aa68a65bcc64ed856da9bc8dd35d04",
+    "scripts/scenario.ts": "3a16b3f7943d2737359804d258cd5ef7f9306a28dfe1265288f74ce275229430",
+    "scripts/scenario12.ts": "70ef44273aa5f585aa7d501c7a0f538b6c25d0a1e8176bea2986ce8bcf9a28c6",
+    "scripts/verify-serving.sh": "5f66a4f049e9359e5531538fbc6213d0073f15c49832bc17df7c2534da20d148",
+    "src/broker.ts": "1c75c095eee6ae6dfd828f03790af915d215c21c86b5b6fe60c5b4386979d362",
+    "src/db.ts": "2f6c112f359a1153deb9e2ed7848217689773d0ab0dc2c2a2b63d556faca9735",
+    "src/main.ts": "de76450e4a462da3c9a13b96e254211f0daee50e474f1c98f4b6a3189618969b",
+    "src/publication.ts": "abebc5996f91ca035e1103eae316a74de5a9f7391478eeb7fde4d166a627f613",
+    "src/result-contract.ts": "d4540fc3cd6ee1ae21b1c522ad2c5e1cb6ede7db6590ac2f282fac2db5dc58b3",
+    "src/runtime-api.ts": "283bc906cae53f2d75ed2ef4aa381f4939c648e48d9ec9b0d0ce29d921d4fe9b",
+    "src/serving.ts": "091093d53f5a7d75bd807fa6a03b5e03dce5853d8ed7f4f43c6d203d858f9f05",
+    "tests/fixtures/results.ts": "6c34c6ae18cbd39e58690e3421769b9820d7276e6ccc166270b3a464c44b3762",
+    "tests/integration/publication.test.ts": "d71425e6bde593a08335b26b43dc00291936334a1c3681337cf8b7663eeea692",
+    "tests/integration/results.test.ts": "a86e1ca8fca75e7844521f9c1e572b425d37a7bed00e24d03cd4f43acb098b02",
+    "tests/results.test.ts": "e354f703faa1919b2332608d0cf328f4c5fac8b9be0b9275007c39c2f9fea452",
+    "web/src/main.tsx": "23986fde65c38738ffff487bb31d605b9eaa864907ac5bcbe4db862ec6289d60",
+    "scripts/scenario12-evidence.ts": "bbd92968b200276c597553fe5f611d9da69d035b413d5a37ffb4ef15e015bf6e"
+  },
+  "preservation": {
+    "historicalMigrationCount": 14,
+    "allHistoricalMigrationsByteIdentical": true,
+    "latestKeyPublicationGuardByteIdenticalToIncomingSource": true,
+    "baseFilesByteIdentical": [
+      "src/admissions.ts",
+      "src/domain.ts",
+      "src/scoring.ts",
+      "tests/integration/immutability.test.ts",
+      "tests/integration/allocation.test.ts",
+      "scripts/verify.sh",
+      "docs/evidence/baseline-7a614c5.json",
+      "docs/evidence/allocation-final.json"
+    ]
+  },
+  "checks": [
+    {
+      "command": "npm run check",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "exitCode": 0
+    },
+    {
+      "command": "node --import tsx --test tests/allocation-plan.test.ts tests/allocation-policy.test.ts tests/domain.test.ts tests/results.test.ts tests/scoring.test.ts",
+      "exitCode": 0,
+      "passed": 18,
+      "failed": 0
+    },
+    {
+      "command": "node --import tsx --test tests/*.test.ts",
+      "exitCode": 1,
+      "passed": 18,
+      "failed": 3,
+      "failure": "Loopback listen EPERM in one gateway and two storage tests"
+    },
+    {
+      "command": "node --import tsx scripts/native-verify.ts",
+      "exitCode": 1,
+      "failure": "Initial loopback listen EPERM, before PostgreSQL or S3 startup"
+    },
+    {
+      "command": "bash -n scripts/verify-serving.sh",
+      "exitCode": 0
+    },
+    {
+      "command": "docker compose config --format json",
+      "exitCode": 0,
+      "scope": "Static default plus verification override. Both owner extensions present; override publishes no host ports. No Docker runtime operation."
+    },
+    {
+      "command": "Ruby YAML parse and route/status assertions for docs/openapi.yaml",
+      "exitCode": 0
+    },
+    {
+      "kind": "Mocked HTTP script rehearsal",
+      "result": "passed",
+      "scope": "Scenario 12 prepare and verify-down, load with two short levels, rejected unpublished response and rejected a responding assessment API. No real HTTP, timings or service restart evidence."
+    },
+    {
+      "kind": "Mocked Docker CLI rehearsal",
+      "result": "passed",
+      "scope": "Command order, failure cleanup and retained project refusal; no engine contacted."
+    }
+  ],
+  "logHashes": {
+    "typecheck.log": "f60a0788be092808e0d8ddb9c918eab7563de3c86db82446ca6c64882fd7c28e",
+    "unit.log": "deacb07d3b0f0268b2df588104d3aee4dc4f22459f6e1b6a1d8ecbc60acbba28",
+    "native.log": "fdbd4401d3e8c470544abf7ddc0049b70e799fc7244ca381e1be4b47c054b919",
+    "build.log": "056bc0e442ac85c697264e011b6389e7b592e6585907e3e2f80824181e8569ec",
+    "interfaces.log": "3f25c7a9461476bec1f93219e6045f8ad3f2df71a879397fbed2f96b7f186354"
+  },
+  "pending": [
+    "Fresh broker delivery and projection",
+    "Latest-key negative and immutability rollback assertions on PostgreSQL",
+    "Scenario 12 timing, scoring outage and validated /result load on the host",
+    "Optional scoring refinements gated on serving runtime verification"
+  ]
+}

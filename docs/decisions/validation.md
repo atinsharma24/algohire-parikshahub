@@ -1,6 +1,6 @@
 # Validation ledger and integration limits
 
-Evidence is scoped to the source and environment tested. A historical PASS does not validate an unmerged extension or this new test change.
+Each result applies to the source and environment in its evidence record. Scenario 12 in the integrated source awaits a fresh host run.
 
 | Evidence | Actual result | Limits |
 |---|---|---|
@@ -8,8 +8,9 @@ Evidence is scoped to the source and environment tested. A historical PASS does 
 | [Allocation final native](../evidence/allocation-final.json) | Typecheck, 18 unit, 7 native integration; real verification worker, tamper negatives, stored-v1 and blocked-plan recovery | Precedes current isolation fix; isolated native PostgreSQL, no Docker/broker. Does not validate serving |
 | [Initial verification proof](../evidence/allocation-verification-step1.json) | 13 unit, 5 native integration with durable good/bad hashes | Earlier allocation step, superseded by final allocation evidence |
 | [Pure planner benchmark](../evidence/allocation-benchmark.json) | 10,000 candidates/slots in 18.518ms; about 540,016 candidates/s; heap 17,677,240 bytes | Friendly first-choice fixture only; no contention, DB activation, end-to-end or 900k claim |
-| Separate unmerged serving extension | Prior native: 16 unit/7 integration on PG16, no broker. Host: typecheck, 16 unit/7 integration on PG17, build and retained 1/2/7/10 passed | Host scenario 12 prepare **FAILED HTTP 409** latest-key gate after immutable test-key pollution. Scoring-down and /result load did not run |
-| [Current test/documentation review](../evidence/test-isolation-review.json) | Typecheck exit 0; 15 socket-free allocation/scoring tests pass | npm test CLI IPC and native harness loopback probe fail listen EPERM. New PostgreSQL isolation regression not executed; no escalation or bypass |
+| Historical serving extension ([source manifest](../evidence/serving-local-verification.json)) | Native 16 unit and 7 integration on PostgreSQL 16. Host typecheck, 16 unit, 7 integration on PostgreSQL 17, build and retained 1/2/7/10 passed | Scenario 12 prepare failed HTTP 409 after immutable test-key pollution. The host stopped before broker projection, scoring shutdown and result load |
+| [Earlier immutability review](../evidence/test-isolation-review.json) | Typecheck and 15 socket-free tests passed | CLI IPC and native loopback denied. PostgreSQL regression awaited execution |
+| [Current integrated serving](../evidence/serving-integration.json) | Typecheck, web build, 18 socket-free tests, shell syntax, static Compose and OpenAPI checks passed. Mocked HTTP and CLI runs exercised the driver, load validator, failure cleanup and namespace refusal | Full unit command had 18 passes and 3 loopback failures. Native harness blocked before startup. Mocks establish script behavior only. Fresh PostgreSQL, broker, release/outage and measured load remain pending |
 
 ## Allocation proof retained
 
@@ -17,15 +18,15 @@ Final native negative checks independently changed actual assignments, stored ou
 
 Historical final commands: `npm run check` exit 0; `npm test` 18/18; `node --import tsx scripts/native-verify.ts` 7/7, nativeIntegrationPassed:true, containers:false, brokerTested:false. Earlier free-first checks used 2,000 contended frozen-v1 fixtures before enabling v2. Full local stdout/stderr logs are ignored; the structured evidence preserves the relevant hashes and counts. Expected immutable-record and owner-permission rejections in prior native logs were negative assertions, not failures.
 
-The original isolated work began at 7a614c5. Offline dependency installation failed ENOTCACHED; existing local dependencies were copied without changing the original checkout. Prior native execution used new temporary PostgreSQL and S3 processes, no Docker. The harness uses a unique short temporary socket directory. Current sandbox socket restrictions prevent a new native run; earlier approved execution does not authorize escalation for this task.
+The original isolated work began at 7a614c5. Offline dependency installation failed ENOTCACHED; existing local dependencies were copied without changing the original checkout. Prior native execution used new temporary PostgreSQL and S3 processes, no Docker. The integrated native harness keeps allocation verification and adds serving migrations, provisioning checks, publication and projection integration tests. It uses an isolated SCRAM loopback PostgreSQL cluster and ephemeral S3 server. The current sandbox denied its initial loopback probe, before either service started.
 
 ## Remaining gates and operational limits
 
-Integrate admissions migrations 0004/0005, allocation API/worker, allocation-verification-worker and scenario runner as one release. Run a fresh isolated host namespace with scenarios 1/2/4/7/10/11 after integration. Scenario 2 must show a non-null verification job and matches:true. Historical v1 hashes need not equal a newly contested v2 fixture. Scenario 3 remains future work. Serving requires its own separate integration and failed-scenario rerun; preserve its owner changes separately.
+The integrated source preserves admissions migrations 0004/0005, allocation v2 and verification in the same release. The fresh host driver runs minimum scenarios 1/2/4/7/10/11 after database tests in one namespace, then runs scenario 12 and validated `/result` load. Scenario 2 must show a non-null verification job and `matches:true`. Historical v1 hashes can differ from v2 on a contested cohort. [Host runbook](../publication.md)
 
-An already polluted immutable assessment database is not repaired by the test fix. Do not weaken latest-key checks, delete fixture history or reset volumes. Use a new namespace for the next proof. Scenario 16 needs its own namespace: it introduces key 16 and a corrupt-image identity which can conflict with retained scenario 7 and legitimately block v2 publication. Fresh synchronized fault demonstrations for 4/11 also need new namespaces. This task ran no shared Docker commands.
+Use a new project for each timed release. The rollback fix leaves existing immutable key fixtures in place. Scenario 16 needs a separate namespace because its key and corrupt-image identity conflict with scenario 12's cohort and valid latest-key guard.
 
-Runtime tests still create unique committed job/outbox/poison-alert fixtures and a unique S3 object; these are not fully isolated. See [ADR 0011](0011-testing-clock.md). The new count/max observer regression assumes no concurrent real key registration. It tests MVCC visibility and rollback, not cleanup of old pollution.
+Runtime tests still create unique committed job, outbox, poison-alert and S3 fixtures. The count/max rollback regression assumes no concurrent key registration. Its independent observer tests MVCC visibility and clean rollback. The added publication negative control checks that an unscored higher key blocks publication and enqueues no job. [Test isolation](0011-testing-clock.md)
 
 No contended scale or 900k activation measurement exists. Latest-first sorting and occupant BFS may be expensive; allocation holds source SHARE locks and writes outbox events individually in one large transaction without heartbeat. Payment lock time, host failure, delivery throughput and large-cohort memory are unmeasured. One frozen cohort and explicit slot capacity only; no shift balancing, incremental activation or cancellation.
 
@@ -33,4 +34,4 @@ No public result-load measurement, notification delivery or full Strong/Outstand
 
 ## Handoff
 
-All edits are in this worktree; original checkout, shared services, account policies, history and remotes were left unchanged. A previous allocation commit attempt could not create Git's linked-worktree index.lock within the sandbox. No new Git write was attempted here. Supervisor should review this diff and commit from an authorized environment. Fresh database integration remains required; a whitespace/link review is not a substitute for it.
+Serving was applied from the verified historical manifest. All 14 pre-existing migrations, the allocation/scoring source, immutability rollback fix and prior evidence were checked byte-for-byte. Only the combined-source report contains current verification. Joint rank, comparator versioning and zero-SD anomaly reporting are deferred until serving runtime verification is green. The remaining implementation gates stay with the supervisor.

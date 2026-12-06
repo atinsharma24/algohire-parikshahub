@@ -1,6 +1,6 @@
 # ADR 0010: Independent timed result serving
 
-Status: **Separate implemented extension; unmerged; host scenario 12 FAILED**. Recorded 6 December 2026.
+Status: **Integrated; fresh-project host verification pending**. Recorded 6 December 2026.
 
 ## Context
 
@@ -8,7 +8,7 @@ Prepared results should remain readable with scoring stopped and never leak befo
 
 ## Decision
 
-The separately reviewed extension adds a serving owner/database and a private digest-verified snapshot projection. Preparation imports all rows atomically. One SQL statement chooses the highest complete revision eligible by serving business time. Candidate reads need no upstream API, broker, S3 or cache. Publication requires final-ready exact scoring and the latest registered key; keep this guard unchanged. This worktree does not contain that serving implementation.
+Serving owns a database and a private, digest-verified result projection. Preparation imports all rows atomically. One SQL statement chooses the highest complete revision eligible by serving business time. Candidate reads need no upstream API, broker, S3 or cache. Publication still requires exact final-ready scoring and the latest registered key. The host driver uses a fresh project and takes assessment offline only after the complete revision stages.
 
 ## Alternatives
 
@@ -20,10 +20,10 @@ Bounded to 10,000 snapshot rows, same cohort/newer-key corrections only, one hos
 
 ## Scenario and invariant
 
-Scenario 12 and invariant 6; no scenario 12 pass, scoring-down pass or /result load measurement is claimed.
+Scenario 12 and invariant 6. The host driver checks release at T−1ms, T and T+60s and compares complete candidate results during the outage. Host release, scoring-down and load evidence are pending.
 
 ## Validation evidence
 
-Read-only review of separate publication/serving source, integration tests and publication documentation. Prior native 16 unit/7 integration checks exclude broker. Later host run passed typecheck, 16 unit, 7 integration, build and retained 1/2/7/10; scenario 12 prepare failed HTTP 409 because the immutability test had committed a high answer-key version. Verify-down and load never ran. This test fix does not validate that extension.
+The historical local run passed 16 unit and 7 native integration tests without the broker. The historical host run passed typecheck, 16 unit, 7 integration, build and retained scenarios 1/2/7/10. Preparation then failed with HTTP 409 when the latest-key guard rejected an older workflow. The merged runtime and added guard test await PostgreSQL execution. Socket-free script rehearsal exercised both phases and the load validator using mocked responses. [Validation ledger](validation.md)
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

@@ -4,7 +4,7 @@ Implementation authorized 5 December 2026. Feature-freeze target: 6 December 20:
 
 ## Requirements and scope
 
-The minimum path is payments → allocation → event-driven cards, then resumable scans → immutable keys → rescoring → normalization. Three independently deployable owners retain separate PostgreSQL roles/databases. Worker kinds scale independently within their owner. React/Vite, Express/TypeScript, Drizzle, Redis, RabbitMQ and a private local S3 interface are retained.
+The minimum path is payments → allocation → event-driven cards, then resumable scans → immutable keys → rescoring → normalization. Admissions, credentials, assessment and serving each have a PostgreSQL role and database. Worker kinds scale independently within their owner. React/Vite, Express/TypeScript, Drizzle, Redis, RabbitMQ and a private local S3 interface are retained.
 
 | Requirement | Enforcement |
 |---|---|
@@ -14,7 +14,7 @@ The minimum path is payments → allocation → event-driven cards, then resumab
 | Resume and deduplicate scans | Immutable session manifest, per-image SHA256 verification, logical board sheet identity independent of hub, durable receipts and conflicts |
 | Re-score all shifts consistently | Immutable key version, frozen expected identity manifest, unique sheet/workflow score, persisted workflow and normalization |
 | Explain each mark | Image digest, sheet ID, key version, scorer version, quarter score and per-question outcomes retained |
-| Prevent incomplete results | Exact identity/key-version completion barrier; unresolved/missing/corrupt sheets block normalization |
+| Prevent incomplete or early results | Exact scoring identity/key-version barrier, latest-key scheduling check, atomic serving projection and statement-time release gate |
 | Personal data | Synthetic local demo tokens; candidate subject derived locally; private objects; minimal QR response |
 
 ## Architecture
@@ -24,6 +24,8 @@ flowchart LR
  UI[React / Vite] --> A[Admissions API]
  UI --> C[Credentials API]
  UI --> E[Assessment API]
+ Client[Candidate API client] --> S[Serving API]
+ S --> SD[(Serving DB)]
  A --> AD[(Admissions DB)]
  C --> CD[(Credentials DB)]
  E --> ED[(Assessment DB)]
@@ -38,17 +40,24 @@ flowchart LR
  CI --> CD
  EI --> ED
  AD --> AW[Allocation worker]
+ AD --> AV[Allocation verification worker]
  CD --> CW[Card worker]
  ED --> IW[Ingestion worker]
  ED --> SW[Scoring worker]
  ED --> NW[Normalization worker]
+ ED --> PW[Publication worker]
+ PW --> S3
+ B --> SI[Serving inbox]
+ SI --> SD
+ SD --> PJ[Projection worker]
+ PJ --> S3
  CW --> S3[Private local S3 filesystem store]
  IW --> S3
  C --> R[Disposable Redis artifact cache]
  A --> G[Gateway simulator / durable callbacks]
 ```
 
-Only owner-local SQL is used. One shared image has explicit owner/mode configuration. No deployment, remote messaging, billing or account policy changes occur. Independent serving is a separate unmerged extension (ADR 0010); notification delivery remains roadmap work. Neither is implemented in this worktree.
+Each process uses owner-local SQL. One shared image has explicit owner and worker modes. Assessment builds a private, content-addressed snapshot and publishes its digest through the outbox. Serving validates and imports the full snapshot before the release minute. Candidate reads use only the serving database and its clock. Notification delivery remains roadmap work. [Timed serving decision](decisions/0010-publication-extension.md)
 
 ## Decisions
 
@@ -60,7 +69,7 @@ See the [validation ledger](decisions/validation.md) for exact historical and cu
 
 ## Scenario status
 
-Historical host evidence at 7a614c5 covers 12 synthetic candidates, before allocation changes. Scenario 2 originally reran no job; the allocation branch fixes this with native proof, not yet host integration. Current typecheck and 15 socket-free tests pass; the full CLI/native rerun is blocked by sandbox listen EPERM. See the [evidence ledger](decisions/validation.md). “Implemented” does not mean PASS.
+Historical host evidence at `7a614c5` covers 12 synthetic candidates. The historical scenario 2 rerun had no verification job. The integrated runner requires the new verification job and matching hashes, with earlier native evidence for allocation v2. Current typecheck, web build and 18 socket-free tests passed. The sandbox rejected the loopback listeners needed by the remaining unit tests and native harness. [Evidence ledger](decisions/validation.md)
 
 | Scenario | State |
 |---|---|
@@ -75,7 +84,7 @@ Historical host evidence at 7a614c5 covers 12 synthetic candidates, before alloc
 | 9 objections/refunds | Not implemented |
 | 10 revised key, drops, normalization | Historical host baseline PASS with independent arithmetic oracle; same-key correction absent |
 | 11 scoring crash | Historical host baseline PASS with compute-before-commit SIGKILL |
-| 12 timed independent result serving | Separate unmerged extension; host prepare FAILED HTTP 409 after test pollution; scoring-down/load not run |
+| 12 timed independent result serving | Integrated source and fresh-project driver. Earlier host preparation failed with HTTP 409 after answer-key fixture pollution. Combined host release, scoring-down and load proof pending |
 | 13 notifications | Not implemented; no vendor/contact sends |
 | 14 corrections/department changes | Not implemented |
 | 15 offline attendance | Not implemented; demo roster assumes attendance |
@@ -90,12 +99,12 @@ Historical host evidence at 7a614c5 covers 12 synthetic candidates, before alloc
 3. One seat: activated frozen cohort only; no claim for unpaid/unallocated applicants.
 4. One accepted sheet and one versioned score: logical identity/hash + immutable score keys.
 5. Mark lineage: retained digest/key/scorer/normalization graph; human answer revisions absent.
-6. Complete scoring barrier exists here; timed publication is a separate unmerged extension with host scenario 12 failed.
-7. Immutable calculations exist; numbered public correction workflow absent.
+6. Complete scoring gates scheduling, and all rows stage in one serving transaction. The serving clock determines eligibility in one query. Fresh-project host verification is pending.
+7. Scheduled and projected revisions are immutable. The serving path accepts consecutive revisions of the same cohort with a newer key and later minute. Same-key normalization corrections and department updates remain roadmap work.
 8. Current online QR pointer exists; cancellation/withdrawal flow absent.
 9. Notification invariant not implemented.
-10. Synthetic candidate-scoped cards/private files; production identity and all-role privacy review absent. Real local S3 signed roundtrip and unsigned/forged/wrong-secret rejection tests pass.
+10. Synthetic candidate tokens scope card and result reads. Private S3 signed-roundtrip and unsigned, forged and wrong-secret rejection tests have historical passing evidence. Production identity and all-role privacy remain beyond the current implementation.
 
 ## AI use and limitations
 
-AI assisted architecture research, code, tests and documentation. Candidate must independently understand and explain every submitted line. Read-only policy reviews informed the ADR roadmap; recommendations are not execution evidence. The notification review attempt yielded no validated findings; its roadmap remains untested. Supervisor integration review remains outstanding. No second writer was launched. No private brief or architecture report is committed. Assertions are separated from actual execution evidence. Missing simulators include SMS, WhatsApp and departments. Real result lookup load numbers, public deployment and walkthrough video are not claimed. Robust minimum completion requires the live tests to pass first.
+AI assisted architecture research, code, tests and documentation. Candidate must independently understand and explain every submitted line. Read-only policy reviews informed the ADR roadmap. The current validation ledger records runtime evidence and open gates. SMS, WhatsApp and department simulators remain future work. The fresh host driver collects result load measurements when it runs. The walkthrough video remains pending, and the employer waived public deployment.

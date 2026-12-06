@@ -1,0 +1,87 @@
+{
+  "baselineCommit": "7a614c5",
+  "recordedAt": "2026-12-06T11:48:51.670391+05:30",
+  "verificationKind": "independent source-writer local checks; no new Compose runtime run",
+  "checks": [
+    {
+      "command": "npm run check",
+      "result": "pass"
+    },
+    {
+      "command": "node --import tsx --test tests/*.test.ts",
+      "result": "pass",
+      "tests": 16,
+      "failed": 0,
+      "execution": "approved ephemeral loopback sockets"
+    },
+    {
+      "command": "node --import tsx scripts/native-verify.ts",
+      "result": "pass",
+      "tests": 7,
+      "failed": 0,
+      "postgres": "16.15 native, isolated SCRAM-authenticated TCP cluster",
+      "containers": false,
+      "brokerTested": false,
+      "childrenStopped": true
+    },
+    {
+      "command": "npm run build",
+      "result": "pass"
+    },
+    {
+      "command": "docker compose config --quiet",
+      "result": "pass; configuration only"
+    },
+    {
+      "command": "bash -n scripts/verify-serving.sh",
+      "result": "pass"
+    },
+    {
+      "command": "Ruby YAML parse of docs/openapi.yaml and new route presence",
+      "result": "pass"
+    },
+    {
+      "command": "tracked and untracked whitespace, private-content/credential-pattern inspection",
+      "result": "pass"
+    }
+  ],
+  "logHashes": {
+    "serving-unit-verify.log": "521a1bb5775e3f4ef9bfccf2f2547c95ea8d61a10b47a44d509ced896f38c549",
+    "serving-native-verify.log": "397c344eeeb8a56c2bf965bb03f102d00df6ad73c9e9c8bdc5c6f1f67a5b7c1d"
+  },
+  "limits": [
+    "Real publication/serving APIs tested with rollback-isolated synthetic SQL fixtures",
+    "Native tests do not exercise RabbitMQ publication delivery or Compose PostgreSQL 17",
+    "Full host scenario 12, scoring-service shutdown and result endpoint load remain unverified",
+    "No throughput/capacity claim",
+    "No Compose runtime mutation, host/account setting change, volume reset, commit, push or submission"
+  ],
+  "sourceManifest": {
+    ".dockerignore": "b958f860c750480853f20e7f61c30800a1f75424b63d27ecb563632846ccf91f",
+    ".gitignore": "789e61db0645b8b799590034c488090b9aeaeea8b9ca82e0a7794009d635c8e6",
+    "compose.yaml": "ce2762ba909780f45537af2f4432298ee6613e939b63265eb022b9d4b061a771",
+    "infra/add-serving.sql": "5ad8bc7ee4fd36da1209fdb14103004b869773c819fd21a9100fbb9e712991f0",
+    "infra/init.sql": "09f44fff2b9eb599e9a8ee904f5663b46d774eb68cb86253126c4e214edb612d",
+    "migrations/assessment/0005_publications.sql": "8f6d37834bd217acf14b33e271ebf1e4c788b92b8345a0e415c340e5e4ee30e6",
+    "migrations/serving/0001_runtime.sql": "337c3a054e1cee077a830aec7a9f2513c8bb811308e5da399643c918881fe486",
+    "migrations/serving/0002_results.sql": "34bbfcb78ab0059d80e1e8a56a07c2835d623f0e5590effe5d7db380af7a473b",
+    "scripts/client.ts": "b3ce31c5c1028950edd9d1ebe982f3a92849cbb06b0e4ec866f3d000b527d220",
+    "scripts/load.ts": "36ac82a9a29ae93a80ed91e2f35bf57a14f8f7ce06010b02a4f0c9f39d90a719",
+    "scripts/native-verify.ts": "a4b444c3c390dd35dbe35866188eaf5d1b3a54b4b65a44dca1b27fd816696c6c",
+    "scripts/scenario.ts": "9468c302815f08b46e35150e03150ee9359e40542b0074dd86d8da77b7bafb37",
+    "scripts/scenario12.ts": "6ba117197b04b1bf29497ad31f9233605a439f789fde44fef532e18ac09e9b33",
+    "scripts/verify-serving.sh": "61df91fdd685e24db6c96e47cae83c4d26a40ba6e424c960821ebae9a38ea748",
+    "src/broker.ts": "1c75c095eee6ae6dfd828f03790af915d215c21c86b5b6fe60c5b4386979d362",
+    "src/db.ts": "2f6c112f359a1153deb9e2ed7848217689773d0ab0dc2c2a2b63d556faca9735",
+    "src/main.ts": "aefd895920bd749ea306d54837ed2e83f3a1dbf94cf3b25b069f67aa60afeff1",
+    "src/publication.ts": "abebc5996f91ca035e1103eae316a74de5a9f7391478eeb7fde4d166a627f613",
+    "src/result-contract.ts": "d4540fc3cd6ee1ae21b1c522ad2c5e1cb6ede7db6590ac2f282fac2db5dc58b3",
+    "src/runtime-api.ts": "283bc906cae53f2d75ed2ef4aa381f4939c648e48d9ec9b0d0ce29d921d4fe9b",
+    "src/serving.ts": "091093d53f5a7d75bd807fa6a03b5e03dce5853d8ed7f4f43c6d203d858f9f05",
+    "tests/fixtures/results.ts": "6c34c6ae18cbd39e58690e3421769b9820d7276e6ccc166270b3a464c44b3762",
+    "tests/integration/publication.test.ts": "0849fc0a63c3ab36fdc35359fc8584350de829f169fe25b796e6b78388bca79f",
+    "tests/integration/results.test.ts": "a86e1ca8fca75e7844521f9c1e572b425d37a7bed00e24d03cd4f43acb098b02",
+    "tests/results.test.ts": "e354f703faa1919b2332608d0cf328f4c5fac8b9be0b9275007c39c2f9fea452",
+    "web/src/main.tsx": "23986fde65c38738ffff487bb31d605b9eaa864907ac5bcbe4db862ec6289d60"
+  }
+}

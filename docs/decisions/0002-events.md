@@ -8,7 +8,7 @@ Database commits and broker delivery cannot form one local atomic operation.
 
 ## Decision
 
-Commit business state and outbox together; relay persistent messages to a durable topic exchange and quorum subscriber queues, wait for publisher confirms, then mark dispatched. Commit inbox deduplication plus the local effect/job before acknowledgement. Retain event history and distinguish event-ID deduplication from business-effect uniqueness. Invalid/unsupported payloads are parked; bounded broker redelivery has a dead queue.
+Commit business state and outbox together; relay persistent messages to a durable topic exchange and quorum subscriber queues, wait for publisher confirms, then mark dispatched. Commit inbox deduplication plus the local effect/job before acknowledgement. Retain event history and distinguish event-ID deduplication from business-effect uniqueness. Invalid or unsupported payloads are parked, and bounded broker redelivery has a dead queue. Serving accepts version 1 of `assessment.ResultPublicationPrepared` from assessment and commits the projection job before acknowledgement.
 
 ## Alternatives
 
@@ -24,6 +24,6 @@ Retries and reordering across scenarios 1/4/7/10/11; scenario 17 remains unimple
 
 ## Validation evidence
 
-`src/events.ts`, `src/broker.ts`, owner runtime migrations, `docs/events.md`; historical baseline exercises broker pipeline. Allocation-native evidence explicitly excludes broker testing.
+`src/events.ts`, `src/broker.ts`, owner runtime migrations, `docs/events.md`; historical baseline exercises broker pipeline. Allocation-native evidence excludes broker testing. Broker delivery of the publication event awaits the host run.
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

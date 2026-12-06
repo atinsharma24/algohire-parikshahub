@@ -7,6 +7,8 @@ import {credentials,cardJob} from './cards.js';
 import {assessment,ingestJob,scoringJob,normalisationJob} from './assessment.js';
 import {relay,consume} from './broker.js';
 import {gatewayServer} from './gateway.js';
+import {publication,publicationJob} from './publication.js';
+import {serving,projectionJob} from './serving.js';
 import {runtimeApi} from './runtime-api.js';
 import {HttpError} from './http.js';
 import {work} from './jobs.js';
@@ -20,6 +22,8 @@ else if(mode==='allocation')await work('allocate',allocationJob);
 else if(mode==='ingest')await work('ingest',ingestJob);
 else if(mode==='score')await work('score',scoringJob);
 else if(mode==='normalise')await work('normalise',normalisationJob);
+else if(mode==='publication')await work('publication',publicationJob);
+else if(mode==='project')await work('project',projectionJob);
 else if(owner==='simulator'){
  const server=gatewayServer({
   async charge(key,candidateId){await pool.query("INSERT INTO charges VALUES($1,$2,50000,'success') ON CONFLICT(idempotency_key) DO NOTHING",[key,candidateId]);const r=await pool.query('SELECT candidate_id FROM charges WHERE idempotency_key=$1',[key]);if(r.rows[0].candidate_id!==candidateId)throw new Error('Idempotency key reused');},
@@ -34,7 +38,7 @@ else if(owner==='simulator'){
  app.use((req,res,next)=>{req.traceId=req.headers['x-trace-id']?.toString().slice(0,100)||randomUUID();res.setHeader('x-trace-id',req.traceId);res.setHeader('Cache-Control','no-store');next();});
  app.get('/health',async(_req,res)=>{await ready();res.json({owner,status:'ready'});});
  runtimeApi(app);
- if(owner==='admissions')admissions(app);if(owner==='credentials')credentials(app);if(owner==='assessment')assessment(app);
+ if(owner==='admissions')admissions(app);if(owner==='credentials')credentials(app);if(owner==='assessment'){assessment(app);publication(app);}if(owner==='serving')serving(app);
  app.use((err:unknown,req:express.Request,res:express.Response,_next:express.NextFunction)=>{console.error(JSON.stringify({traceId:req.traceId,error:String(err)}));const status=err instanceof HttpError?err.status:err instanceof ZodError?400:500;res.status(status).json({error:status<500?String(err):'Internal error',traceId:req.traceId});});
  app.listen(Number(process.env.PORT||3001),'0.0.0.0',()=>console.log(`${owner} listening`));
 }

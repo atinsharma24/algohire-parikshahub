@@ -8,4 +8,4 @@ The decision records now live in the [ADR index](decisions/README.md). Existing 
 - [0020: Future same-shift cancellation phases](decisions/0020-cancellation.md)
 - [Validation ledger and integration limits](decisions/validation.md)
 
-Allocation-native results do not establish a host/broker or 900k pass. The separate unmerged serving extension failed host scenario 12 preparation with HTTP 409 after test pollution; the isolation fix awaits a fresh database rerun.
+Allocation-native results cover the isolated PostgreSQL worker and planner fixtures. Host verification of the combined serving branch and 900,000-candidate execution remain pending. [Validation ledger](decisions/validation.md)

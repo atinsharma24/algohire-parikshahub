@@ -14,3 +14,9 @@ GRANT CONNECT ON DATABASE admissions TO admissions;
 GRANT CONNECT ON DATABASE credentials TO credentials;
 GRANT CONNECT ON DATABASE assessment TO assessment;
 GRANT CONNECT ON DATABASE simulator TO simulator;
+
+-- Independent result read owner; fresh volumes only. Retained volumes use add-serving.sql.
+CREATE ROLE serving LOGIN PASSWORD 'local-serving';
+CREATE DATABASE serving OWNER serving;
+REVOKE CONNECT ON DATABASE serving FROM PUBLIC;
+GRANT CONNECT ON DATABASE serving TO serving;
