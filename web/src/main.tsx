@@ -1,11 +1,23 @@
 /// <reference types="vite/client" />
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import CandidatePortal from './CandidatePortal.tsx';
+import StaffHub from './StaffHub.tsx';
 import './candidate.css';
+import './portal-shell.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <CandidatePortal />
-  </StrictMode>
-);
+function Portal() {
+  const [role, setRole] = useState<'candidate' | 'staff'>('candidate');
+  return <>
+    <nav className="ph-role-nav" aria-label="Choose portal">
+      <strong>ParikshaHub <span>Local demonstration</span></strong>
+      <div className="ph-role-tabs">
+        <button type="button" aria-pressed={role === 'candidate'} onClick={() => setRole('candidate')}>Candidate portal</button>
+        <button type="button" aria-pressed={role === 'staff'} onClick={() => setRole('staff')}>Staff &amp; scanning hub</button>
+      </div>
+    </nav>
+    {role === 'candidate' ? <CandidatePortal /> : <StaffHub />}
+  </>;
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><Portal /></StrictMode>);

@@ -1,0 +1,9 @@
+body { margin: 0; }
+.ph-role-nav { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px clamp(16px, 4vw, 48px); background: #172554; color: #fff; font: 14px/1.4 system-ui, sans-serif; }
+.ph-role-nav strong { font-size: 16px; }
+.ph-role-nav strong span { font-weight: 400; font-size: 12px; color: #cbd5e1; margin-left: 8px; }
+.ph-role-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ph-role-tabs button { font: inherit; padding: 8px 12px; border-radius: 7px; border: 1px solid #64748b; color: white; background: transparent; cursor: pointer; }
+.ph-role-tabs button[aria-pressed="true"] { background: #fff; color: #172554; border-color: #fff; font-weight: 600; }
+.ph-role-tabs button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+@media (max-width: 520px) { .ph-role-nav strong span { display: block; margin-left: 0; } }
