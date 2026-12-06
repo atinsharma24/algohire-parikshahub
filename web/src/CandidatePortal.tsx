@@ -379,7 +379,8 @@ export async function uploadCandidatePhoto(
   });
   if (response.status === 202) {
     const data = (await response.json()) as { cardId?: unknown; version?: unknown };
-    if (typeof data.cardId !== 'string' || typeof data.version !== 'number') {
+    if (typeof data.cardId !== 'string' || !data.cardId || typeof data.version !== 'number' ||
+        !Number.isSafeInteger(data.version) || data.version < 1) {
       throw new ApiRequestError(202, 'Invalid reissue receipt from /credentials/photo');
     }
     return { ok: true, status: 202, receipt: { cardId: data.cardId, version: data.version } };
@@ -389,7 +390,9 @@ export async function uploadCandidatePhoto(
     ok: false,
     status: response.status,
     message: formatPhotoErrorMessage(response.status, payload.message),
-    retryableWithSameKey: response.status === 503,
+    // Only the documented rejections settle the request. A gateway or server
+    // failure can arrive after the owner has committed the reissue.
+    retryableWithSameKey: ![400, 401, 409, 413, 415].includes(response.status),
   };
 }
 
@@ -505,17 +508,25 @@ interface StagedPhoto {
   selection: number;
 }
 
-export default function CandidatePortal() {
+export interface PendingPhotoUpload {
+  photo: StagedPhoto;
+  key: string;
+}
+
+export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<string, PendingPhotoUpload> }) {
   // Token exists strictly in memory; never persisted to web storage or URLs.
-  const [token, setToken] = useState<string>('demo-token-1');
+  const [token, setToken] = useState('demo-token-1');
+  const pendingPhoto = pendingPhotos.get(token);
 
   const sessionAbortRef = useRef<AbortController | null>(null);
   const cardReadRef = useRef<{ controller: AbortController; fromPoll: boolean } | null>(null);
   const downloadRef = useRef<{ controller: AbortController; cardId: string } | null>(null);
   const pollTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const photoSelectionRef = useRef(0);
-  const photoRetryRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  const photoSelectionRef = useRef(pendingPhoto?.photo.selection ?? 0);
+  const photoRetryRef = useRef<{ fingerprint: string; key: string } | null>(
+    pendingPhoto ? { fingerprint: pendingPhoto.photo.fingerprint, key: pendingPhoto.key } : null
+  );
   const photoUploadRef = useRef<AbortSignal | null>(null);
 
   // Identity state
@@ -539,9 +550,10 @@ export default function CandidatePortal() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   // Photo upload state
-  const [stagedPhoto, setStagedPhoto] = useState<StagedPhoto | null>(null);
-  const [photoIdempotencyKey, setPhotoIdempotencyKey] = useState<string | null>(null);
+  const [stagedPhoto, setStagedPhoto] = useState<StagedPhoto | null>(pendingPhoto?.photo ?? null);
+  const [photoIdempotencyKey, setPhotoIdempotencyKey] = useState<string | null>(pendingPhoto?.key ?? null);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoUnresolved, setPhotoUnresolved] = useState(Boolean(pendingPhoto));
   const [photoReceipt, setPhotoReceipt] = useState<PhotoReissueReceipt | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoErrorStatus, setPhotoErrorStatus] = useState<number | null>(null);
@@ -602,7 +614,7 @@ export default function CandidatePortal() {
 
   const loadCardStatus = useCallback(
     async function readCard(activeToken: string, session: AbortSignal, pollCount = 0) {
-      if (session.aborted || photoUploadRef.current === session) return;
+      if (session.aborted || pendingPhotos.has(activeToken)) return;
 
       clearPollTimer();
       cardReadRef.current?.controller.abort();
@@ -644,7 +656,7 @@ export default function CandidatePortal() {
         }
       }
     },
-    [cancelDownload, clearPollTimer]
+    [cancelDownload, clearPollTimer, pendingPhotos]
   );
 
   const loadResults = useCallback(
@@ -703,7 +715,16 @@ export default function CandidatePortal() {
     cardReadRef.current?.controller.abort();
     stopCardPolling();
     cancelDownload();
-    photoRetryRef.current = null;
+    qrAbortRef.current?.abort();
+    qrAbortRef.current = null;
+    setQrInput('');
+    setQrResult(null);
+    setQrError(null);
+    setQrLoading(false);
+
+    const pending = pendingPhotos.get(nextToken);
+    photoSelectionRef.current = pending?.photo.selection ?? 0;
+    photoRetryRef.current = pending ? { fingerprint: pending.photo.fingerprint, key: pending.key } : null;
     photoUploadRef.current = null;
 
     setIdentityLoading(true);
@@ -714,16 +735,17 @@ export default function CandidatePortal() {
     setPaymentData(null);
     setPaymentError(null);
 
-    setCardLoading(true);
+    setCardLoading(!pending);
     setCardData(null);
     setCardError(null);
     setCardPollCount(0);
     setDownloadNotice(null);
     setDownloadError(null);
 
-    setStagedPhoto(null);
-    setPhotoIdempotencyKey(null);
+    setStagedPhoto(pending?.photo ?? null);
+    setPhotoIdempotencyKey(pending?.key ?? null);
     setPhotoUploading(false);
+    setPhotoUnresolved(Boolean(pending));
     setPhotoReceipt(null);
     setPhotoError(null);
     setPhotoErrorStatus(null);
@@ -767,7 +789,7 @@ export default function CandidatePortal() {
 
   async function handleDownloadCard() {
     const session = sessionAbortRef.current?.signal;
-    if (!session || session.aborted || photoUploadRef.current === session || downloadRef.current) return;
+    if (!session || session.aborted || pendingPhotos.has(token) || downloadRef.current) return;
     if (!cardData || !('id' in cardData)) return;
     const controller = new AbortController();
     const { signal } = controller;
@@ -816,7 +838,7 @@ export default function CandidatePortal() {
 
   async function handlePhotoSelected(event: ChangeEvent<HTMLInputElement>) {
     const session = sessionAbortRef.current?.signal;
-    if (!session || session.aborted || photoUploadRef.current === session) return;
+    if (!session || session.aborted || pendingPhotos.has(token)) return;
     const file = event.target.files?.[0];
     const selection = ++photoSelectionRef.current;
     const isCurrent = () => !session.aborted && photoSelectionRef.current === selection;
@@ -853,7 +875,7 @@ export default function CandidatePortal() {
   }
 
   function handleNewPhotoKey() {
-    if (!stagedPhoto || stagedPhoto.selection !== photoSelectionRef.current) return;
+    if (!stagedPhoto || stagedPhoto.selection !== photoSelectionRef.current || pendingPhotos.has(token)) return;
     try {
       const key = generateUuid();
       photoRetryRef.current = { fingerprint: stagedPhoto.fingerprint, key };
@@ -874,6 +896,7 @@ export default function CandidatePortal() {
     if (!signal || signal.aborted || photoUploadRef.current === signal) return;
 
     // Reissue can take effect before the POST response reaches this browser.
+    pendingPhotos.set(token, { photo: stagedPhoto, key: photoIdempotencyKey });
     photoUploadRef.current = signal;
     cardReadRef.current?.controller.abort();
     stopCardPolling();
@@ -898,6 +921,7 @@ export default function CandidatePortal() {
       );
       if (signal.aborted) return;
 
+      if (outcome.ok || !outcome.retryableWithSameKey) pendingPhotos.delete(token);
       if (outcome.ok) {
         setPhotoReceipt(outcome.receipt);
       } else {
@@ -905,15 +929,21 @@ export default function CandidatePortal() {
         setPhotoErrorStatus(outcome.status);
       }
     } catch (err) {
-      if (isAbortError(err, signal)) return;
+      if (signal.aborted) return;
       setPhotoError(err instanceof Error ? err.message : String(err));
       setPhotoErrorStatus(null);
     } finally {
       if (!signal.aborted) {
         photoUploadRef.current = null;
         setPhotoUploading(false);
-        // A 202 can be a duplicate or historical receipt. A lost response can also hide a commit.
-        void loadCardStatus(token, signal);
+        const unresolved = pendingPhotos.has(token);
+        setPhotoUnresolved(unresolved);
+        if (unresolved) {
+          setCardLoading(false);
+        } else {
+          // A 202 can be a duplicate or historical receipt. Read the current card.
+          void loadCardStatus(token, signal);
+        }
       }
     }
   }
@@ -951,7 +981,8 @@ export default function CandidatePortal() {
   const activeCardId = cardData && 'id' in cardData ? cardData.id : null;
   const activeCardVersion = cardData && 'version' in cardData ? cardData.version : null;
   const canDownloadCard =
-    cardData !== null && (cardData.kind === 'ready' || cardData.kind === 'replacement-queued');
+    !photoUnresolved && !photoUploading && cardData !== null &&
+    (cardData.kind === 'ready' || cardData.kind === 'replacement-queued');
 
   return (
     <div className="cp-shell">
@@ -1140,7 +1171,13 @@ export default function CandidatePortal() {
                 </div>
               )}
 
-              {!cardLoading && !cardError && !cardData && (
+              {photoUnresolved && !photoUploading && (
+                <p className="cp-empty">
+                  Photo upload outcome is unknown. Use Retry Upload (Same Key) before downloading.
+                </p>
+              )}
+
+              {!photoUnresolved && !cardLoading && !cardError && !cardData && (
                 <div className="cp-empty">Card status unavailable. Click Refresh Status to check.</div>
               )}
 
@@ -1227,7 +1264,7 @@ export default function CandidatePortal() {
                 type="button"
                 className="cp-btn cp-btn-secondary"
                 onClick={handleRefreshCard}
-                disabled={cardLoading}
+                disabled={cardLoading || photoUnresolved}
               >
                 {cardLoading ? 'Refreshing...' : 'Refresh Status'}
               </button>
@@ -1261,7 +1298,7 @@ export default function CandidatePortal() {
                     className="cp-file-input"
                     type="file"
                     accept="image/png,.png"
-                    disabled={photoUploading}
+                    disabled={photoUploading || photoUnresolved}
                     onChange={(e) => void handlePhotoSelected(e)}
                   />
                 </div>
@@ -1344,11 +1381,11 @@ export default function CandidatePortal() {
                 >
                   {photoUploading
                     ? 'Uploading PNG...'
-                    : photoErrorStatus === 503
+                    : photoUnresolved
                       ? 'Retry Upload (Same Key)'
                       : 'Upload Photo & Reissue Card'}
                 </button>
-                {photoIdempotencyKey && photoErrorStatus === 409 && (
+                {photoIdempotencyKey && !photoUnresolved && photoErrorStatus === 409 && (
                   <button
                     type="button"
                     className="cp-btn cp-btn-secondary"

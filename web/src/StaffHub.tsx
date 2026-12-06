@@ -194,7 +194,7 @@ export default function StaffHub() {
     if (!hubToken) return;
     const signal = uploadRequest.begin();
     if (!signal) return;
-    const session = sessionId.trim();
+    const session = sessionId;
     setUploadLoading(true);
     setUploadError('');
     let registerError = '';
@@ -231,7 +231,7 @@ export default function StaffHub() {
 
   async function uploadSheet(entry: UploadEntry, file: File) {
     if (!hubToken || uploadLoading || !uploadStatus?.missing.includes(entry) ||
-        uploadStatus.sessionId !== sessionId.trim()) return;
+        uploadStatus.sessionId !== sessionId) return;
     const signal = uploadRequest.begin();
     if (!signal) return;
     const session = uploadStatus.sessionId;

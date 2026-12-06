@@ -18,6 +18,7 @@ import CandidatePortal, {
   resolvePhotoIdempotencyKey,
   submitExamPayment,
   uploadCandidatePhoto,
+  type PendingPhotoUpload,
 } from '../web/src/CandidatePortal.tsx';
 
 function makePngHeader(width: number, height: number, interlace = 0, totalBytes = 64): Uint8Array {
@@ -33,7 +34,7 @@ function makePngHeader(width: number, height: number, interlace = 0, totalBytes 
 }
 
 test('CandidatePortal renders demo-token-1..12 selector and candidate-only sections without invented payment state', () => {
-  const html = renderToStaticMarkup(createElement(CandidatePortal));
+  const html = renderToStaticMarkup(createElement(CandidatePortal, { pendingPhotos: new Map() }));
   assert.equal(DEMO_TOKENS.length, 12);
   for (const token of DEMO_TOKENS) {
     assert.ok(html.includes(`value="${token}"`), `Missing ${token} option`);
@@ -46,6 +47,23 @@ test('CandidatePortal renders demo-token-1..12 selector and candidate-only secti
   assert.ok(html.includes('Public QR Validity Check'));
   assert.ok(!html.includes('StaffHub'));
   assert.ok(!html.includes('local-admin'));
+});
+
+test('a resumed candidate session exposes the pending key and keeps the PDF and photo picker disabled', () => {
+  const bytes = makePngHeader(256, 256);
+  const pendingPhotos = new Map<string, PendingPhotoUpload>([[DEMO_TOKENS[0], {
+    key: 'retained-photo-key',
+    photo: {
+      name: 'pending.png', contentType: 'image/png', bytes, fingerprint: 'fingerprint',
+      inspection: inspectPngBytes(bytes), selection: 1,
+    },
+  }]]);
+  const html = renderToStaticMarkup(createElement(CandidatePortal, { pendingPhotos }));
+  assert.match(html, /Photo upload outcome is unknown/);
+  assert.match(html, /<code>retained-photo-key<\/code>/);
+  assert.match(html, /<button[^>]*>Retry Upload \(Same Key\)<\/button>/);
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Download Admit Card PDF<\/button>/);
+  assert.match(html, /<input(?=[^>]*id="candidate-photo-input")(?=[^>]*disabled="")[^>]*>/);
 });
 
 test('fetchCandidateIdentity sends bearer token and handles 200 and 401', async () => {
@@ -146,7 +164,7 @@ test('fetchCardStatus and downloadCardPdf handle 200 PDF, 202 JSON, and 409 conf
   assert.equal(conflictOutcome.outcome, 'conflict');
 });
 
-test('photo inspection, idempotency key retention, and upload error mapping 401/400/409/413/415/503', async () => {
+test('photo inspection, idempotency key retention, and definitive or retryable upload responses', async () => {
   const validPng = makePngHeader(256, 256, 0, 1024);
   assert.equal(inspectPngBytes(validPng).warnings.length, 0);
 
@@ -173,7 +191,10 @@ test('photo inspection, idempotency key retention, and upload error mapping 401/
   const accepted = await uploadCandidatePhoto('demo-token-1', validPng, 'image/png', key1, undefined, okUpload);
   assert.deepEqual(accepted, { ok: true, status: 202, receipt: { cardId: 'new-card-id', version: 2 } });
 
-  for (const status of [401, 400, 409, 413, 415, 503]) {
+  for (const [status, sameKey] of [
+    [401, false], [400, false], [409, false], [413, false], [415, false],
+    [408, true], [500, true], [502, true], [503, true], [504, true],
+  ] as const) {
     const errFetch = (async () =>
       new Response(JSON.stringify({ error: `Server ${status}` }), {
         status,
@@ -184,9 +205,18 @@ test('photo inspection, idempotency key retention, and upload error mapping 401/
     if (!outcome.ok) {
       assert.equal(outcome.status, status);
       assert.ok(outcome.message.startsWith(`${status} `));
-      assert.equal(outcome.retryableWithSameKey, status === 503);
+      assert.equal(outcome.retryableWithSameKey, sameKey, `HTTP ${status}`);
     }
   }
+});
+
+test('photo POST surfaces lost responses and unusable acceptance receipts as errors', async () => {
+  const bytes = makePngHeader(256, 256, 0, 1024);
+  const submit = (mockFetch: typeof fetch) => uploadCandidatePhoto('demo-token-1', bytes, 'image/png', 'key', undefined, mockFetch);
+  const interrupted = new TypeError('Connection lost');
+  await assert.rejects(submit(async () => { throw interrupted; }), interrupted);
+  await assert.rejects(submit(async () => new Response('{', { status: 202 })), SyntaxError);
+  await assert.rejects(submit(async () => Response.json({ cardId: '', version: 0 }, { status: 202 })), /Invalid reissue receipt/);
 });
 
 test('serving results and revisions never send query strings and handle unpublished 202', async () => {

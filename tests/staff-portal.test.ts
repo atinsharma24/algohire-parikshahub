@@ -24,11 +24,11 @@ test('draft manifest validates board identity, digest, and duplicates', () => {
 test('receipts supply the missing manifest independently of a draft', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ missing: [sheet], received: 2 }));
   const signal = new AbortController().signal;
-  assert.deepEqual(await readUploadStatus('board session', 'hub', signal), {
-    sessionId: 'board session', received: 2, missing: [sheet],
+  assert.deepEqual(await readUploadStatus(' board session ', 'hub', signal), {
+    sessionId: ' board session ', received: 2, missing: [sheet],
   });
   const [path, options] = fetch.mock.calls[0].arguments as unknown as [string, RequestInit];
-  assert.equal(path, '/assessment/uploads/board%20session');
+  assert.equal(path, '/assessment/uploads/%20board%20session%20');
   assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer hub');
   assert.equal(options.signal, signal);
   fetch.mock.mockImplementation(async () => Response.json({ received: 2 }));
@@ -84,8 +84,8 @@ test('Vite forwards only exact fixed-owner method/path pairs and keeps the query
     ['GET', '/admissions/me'], ['POST', '/admissions/payments'],
     ['GET', '/credentials/card?format=pdf'], ['POST', '/credentials/photo'], ['GET', '/credentials/qr/example'],
     ['GET', '/assessment/publications'], ['GET', '/assessment/workflows/workflow-id'],
-    ['POST', '/assessment/uploads'], ['GET', '/assessment/uploads/board%20session'],
-    ['PUT', '/assessment/uploads/board%20session/exam-2026-demo-1-shift-1'],
+    ['POST', '/assessment/uploads'], ['GET', '/assessment/uploads/%20board%20session%20'],
+    ['PUT', '/assessment/uploads/%20board%20session%20/exam-2026-demo-1-shift-1'],
     ['GET', '/serving/result'], ['GET', '/serving/result/revisions'],
     ['GET', '/delivery/admin/notices/2?cutoff=2026-12-06T12%3A00%3A00Z'],
   ];

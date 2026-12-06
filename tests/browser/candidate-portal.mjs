@@ -24,14 +24,14 @@ async function exercisePortal() {
   const photo = '/credentials/photo';
   const download = card + '?download=true';
   const requests = [];
-  window.fetch = (path, init) => new Promise(resolve => {
+  window.fetch = (path, init) => new Promise((resolve, reject) => {
     const headers = new Headers(init.headers);
-    requests.push({ path, signal: init.signal, headers, resolve });
+    requests.push({ path, signal: init.signal, headers, body: init.body, resolve, reject });
   });
   async function take(path, token = 'demo-token-1') {
     return waitFor(() => {
       const index = requests.findIndex(request =>
-        request.path === path && request.headers.get('authorization') === 'Bearer ' + token
+        request.path === path && request.headers.get('authorization') === (token === null ? null : 'Bearer ' + token)
       );
       if (index !== -1) return requests.splice(index, 1)[0];
     }, 'Missing request for ' + path + ' and ' + token);
@@ -43,10 +43,10 @@ async function exercisePortal() {
     .find(node => node.textContent.trim() === name);
   const key = () => document.querySelector('.cp-file-summary .cp-kv-full code')?.textContent;
   const upload = () => button('#section-photo', 'Upload Photo & Reissue Card');
+  const retryUpload = () => button('#section-photo', 'Retry Upload (Same Key)');
   const cardDownload = () => button('#section-card', 'Download Admit Card PDF');
   const refreshCard = () => button('#section-card', 'Refresh Status').click();
-  const select = await waitFor(() => document.querySelector('#candidate-token-select'), 'Portal did not mount');
-  const fileInput = document.querySelector('#candidate-photo-input');
+  let fileInput = await waitFor(() => document.querySelector('#candidate-photo-input'), 'Portal did not mount');
   function choose(name, width) {
     const data = new DataTransfer();
     const bytes = new Uint8Array(33);
@@ -148,6 +148,58 @@ async function exercisePortal() {
     check(downloadClicks.length === 1, 'Non-PDF response triggered a save');
   }
 
+  refreshCard();
+  const preCommitCard = await take(card);
+  upload().click();
+  const interruptedPhoto = await take(photo);
+  interruptedPhoto.reject(new TypeError('Connection lost before reissue commit'));
+  reply(preCommitCard, ready('active-card-3', 3));
+  await waitFor(retryUpload, 'Interrupted POST did not offer the same-key retry');
+  check(preCommitCard.signal.aborted && cardDownload().disabled && fileInput.disabled && key() === retainedKey,
+    'An unresolved POST did not keep its file and key or block the old PDF');
+  refreshCard();
+  cardDownload().click();
+  await pause();
+  check(!requests.some(request => request.path === card || request.path === download),
+    'An unresolved POST allowed an early card reconciliation or PDF request');
+
+  button('.ph-role-nav', 'Staff & scanning hub').click();
+  await waitFor(() => !document.querySelector('#candidate-token-select'), 'Staff role did not replace the portal');
+  button('.ph-role-nav', 'Candidate portal').click();
+  await waitFor(retryUpload, 'Returning to the candidate role lost the unresolved upload');
+  fileInput = document.querySelector('#candidate-photo-input');
+  check(key() === retainedKey && cardDownload().disabled, 'Returning to the candidate role lost the key or download block');
+  reply(await take('/admissions/me'), { id: 'demo-1' });
+  reply(await take('/serving/result'), { candidateId: 'demo-1', status: 'unpublished' }, 202);
+  reply(await take('/serving/result/revisions'), { candidateId: 'demo-1', revisions: [] });
+
+  retryUpload().click();
+  const gatewayRetry = await take(photo);
+  check(gatewayRetry.headers.get('idempotency-key') === retainedKey, 'Retry changed the ambiguous request key');
+  check(gatewayRetry.body.toString() === interruptedPhoto.body.toString(), 'Retry changed the submitted bytes');
+  reply(gatewayRetry, { error: 'Gateway timeout' }, 504);
+  await waitFor(retryUpload, 'Gateway timeout did not preserve retry state');
+  check(cardDownload().disabled && key() === retainedKey, 'Gateway timeout settled the ambiguous POST');
+
+  retryUpload().click();
+  const resolvedRetry = await take(photo);
+  check(resolvedRetry.headers.get('idempotency-key') === retainedKey, 'Definitive retry used a different key');
+  reply(resolvedRetry, { cardId: 'active-card-4', version: 4 }, 202);
+  const afterRetry = await take(card);
+  check(cardDownload().disabled, 'A receipt enabled the PDF before status reconciliation');
+  reply(afterRetry, ready('active-card-4', 4));
+  await waitFor(() => !cardDownload().disabled, 'The reconciled card did not restore PDF download');
+
+  const qrInput = document.querySelector('#qr-card-id-input');
+  button('#section-qr', 'Use current card ID').click();
+  await waitFor(() => qrInput.value === 'active-card-4', 'Autofill did not use the current card ID');
+  button('#section-qr', 'Verify Card QR').click();
+  const qrPath = '/credentials/qr/active-card-4';
+  reply(await take(qrPath, null), { valid: true });
+  await waitFor(() => text('#section-qr').includes('Checked ID:'), 'QR result did not render');
+  button('#section-qr', 'Verify Card QR').click();
+  const previousQr = await take(qrPath, null);
+
   cardDownload().click();
   const previousDownload = await take(download);
   button('#section-payment', 'Pay / Retry Exam Fee').click();
@@ -155,14 +207,18 @@ async function exercisePortal() {
   button('#section-results', 'Refresh Results').click();
   const previousResult = await take('/serving/result');
   const previousHistory = await take('/serving/result/revisions');
-  select.value = 'demo-token-2';
-  select.dispatchEvent(new Event('change', { bubbles: true }));
+  const currentSelect = document.querySelector('#candidate-token-select');
+  currentSelect.value = 'demo-token-2';
+  currentSelect.dispatchEvent(new Event('change', { bubbles: true }));
   const nextIdentity = await take('/admissions/me', 'demo-token-2');
-  check(!document.body.textContent.includes('active-card-3') && !document.querySelector('.cp-file-summary') &&
+  check(!document.body.textContent.includes('active-card-4') && !document.querySelector('.cp-file-summary') &&
     !document.querySelector('.cp-identity-status').textContent.includes('demo-1') && fileInput.value === '',
   'Candidate-specific data remained after the selector changed');
-  check([previousDownload, previousPayment, previousResult, previousHistory].every(request => request.signal.aborted),
+  check(qrInput.value === '' && !text('#section-qr').includes('Checked ID:') && button('#section-qr', 'Verify Card QR'),
+    'Candidate switch did not clear the QR input, result or loading state');
+  check([previousDownload, previousPayment, previousResult, previousHistory, previousQr].every(request => request.signal.aborted),
     'Candidate switch left old requests active');
+  reply(previousQr, { valid: false });
   previousDownload.resolve(pdf());
   reply(previousPayment, { state: 'paid', provider_key: 'late-fee' });
   reply(previousResult, { candidateId: 'late-result' }, 202);
@@ -173,16 +229,20 @@ async function exercisePortal() {
   reply(await take('/serving/result/revisions', 'demo-token-2'), { candidateId: 'demo-2', revisions: [] });
   await waitFor(() => document.querySelector('.cp-identity-status').textContent.includes('demo-2'), 'New identity did not load');
   check(downloadClicks.length === 1 && !document.body.textContent.includes('late-fee') &&
-    !document.body.textContent.includes('late-result'), 'Late responses leaked across candidate sessions');
+    !document.body.textContent.includes('late-result') && !text('#section-qr').includes('Checked ID:'),
+  'Late responses leaked across candidate sessions');
 
+  button('#section-qr', 'Verify Card QR').click();
+  await waitFor(() => text('#section-qr').includes('QR check failed'), 'Empty card identifier did not show a QR error');
   choose('second-candidate.png', 3);
   await waitFor(() => text('#section-photo').includes('second-candidate.png'), 'New candidate could not stage a photo');
   check(key() !== retainedKey, 'An idempotency key crossed candidate sessions');
   upload().click();
   const previousPhoto = await take(photo, 'demo-token-2');
-  select.value = 'demo-token-3';
-  select.dispatchEvent(new Event('change', { bubbles: true }));
+  currentSelect.value = 'demo-token-3';
+  currentSelect.dispatchEvent(new Event('change', { bubbles: true }));
   const thirdCard = await take(card, 'demo-token-3');
+  check(!text('#section-qr').includes('QR check failed'), 'Candidate switch did not clear the QR error');
   check(previousPhoto.signal.aborted, 'Candidate switch did not abort the photo POST');
   reply(previousPhoto, { cardId: 'late-receipt', version: 7 }, 202);
   reply(thirdCard, ready('third-candidate-card', 1));

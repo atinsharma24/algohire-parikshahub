@@ -88,14 +88,23 @@ function openHub(session: string) {
 }
 
 async function resumeAndVerifyBytes() {
+  const sessionId = ' board session ';
+  const sessionPath = '/assessment/uploads/%20board%20session%20';
+  let registrations = 0;
   let writes = 0;
   let reads = 0;
   requestStub(async (path, options) => {
-    if (path === '/assessment/uploads/board%20session' && !options.method) {
+    if (path === '/assessment/uploads' && options.method === 'POST') {
+      check(typeof options.body === 'string' && JSON.parse(options.body).sessionId === sessionId,
+        'Registration changed the session ID');
+      registrations++;
+      return Response.json({});
+    }
+    if (path === sessionPath && !options.method) {
       reads++;
       return Response.json(writes ? { missing: [], received: 1 } : { missing: [sheet], received: 0 });
     }
-    check(path === `/assessment/uploads/board%20session/${sheet.sheetId}` && options.method === 'PUT', `Unexpected request ${path}`);
+    check(path === `${sessionPath}/${sheet.sheetId}` && options.method === 'PUT', `Unexpected request ${path}`);
     check(new Headers(options.headers).get('Authorization') === 'Bearer hub-a', 'Missing hub authorization');
     check(new Headers(options.headers).get('Content-Type') === 'application/octet-stream', 'Wrong binary content type');
     check(options.body instanceof File, 'Upload did not retain binary file');
@@ -105,7 +114,7 @@ async function resumeAndVerifyBytes() {
     throw new TypeError('Response interrupted after acceptance');
   });
 
-  openHub('board session');
+  openHub(sessionId);
   click('Check received');
   await until(() => visible(sheet.sheetId), 'Resume did not render the server sheet with the empty draft');
   type('Manifest JSON', '{broken', 'textarea');
@@ -113,6 +122,10 @@ async function resumeAndVerifyBytes() {
   type('Hub', 'board-hub');
   click('Register manifest');
   await until(() => visible('Manifest must be valid JSON'), 'Invalid draft was not reported');
+  type('Manifest JSON', JSON.stringify([sheet]), 'textarea');
+  click('Register manifest');
+  await until(() => visible(sheet.sheetId) && !visible('Working...'), 'Exact session did not load after registration');
+  check(registrations === 1, 'Expected one registration with the exact session ID');
   chooseImage(Uint8Array.of(1, 2, 3));
   click('Upload image');
   await until(() => visible('SHA256 mismatch'), 'Invalid digest was not reported');
@@ -120,7 +133,7 @@ async function resumeAndVerifyBytes() {
   chooseImage();
   click('Upload image');
   await until(() => visible('All manifest sheets have upload receipts.'), 'Interrupted response was not reconciled against receipts');
-  check(Number(writes) === 1 && reads === 2, 'Expected one binary write and two receipt reads');
+  check(Number(writes) === 1 && reads === 3, 'Expected one binary write and three receipt reads');
 }
 
 async function fenceHubRequests() {
