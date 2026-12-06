@@ -11,6 +11,7 @@
     "seed": "tsx src/seed.ts",
     "scenario": "tsx scripts/scenario.ts",
     "load": "tsx scripts/load.ts",
+    "load:card": "tsx scripts/card-load.ts",
     "web": "vite --host 0.0.0.0",
     "build": "vite build",
     "test:integration": "tsx --test tests/integration/*.test.ts",

@@ -52,6 +52,18 @@ The driver uses a private Compose network and publishes no host ports. It stops 
 
 Run `./scripts/verify-notices.sh` in its own fresh project for scenario 13. It runs the baseline, prepares scenario 12, and immediately verifies notifications. Both drivers retain the Git SHA, worktree status and logs under `docs/evidence/serving-host/`. [Notification verification](docs/notifications.md)
 
+### Authenticated admit-card benchmark
+
+In a fresh local Compose project, start the services and run `docker compose run --rm tools npm run scenario -- 4` to prepare 12 ready synthetic cards. From the same project, run:
+
+```sh
+docker compose run --rm -e MODE=both -e LOAD_SECONDS=10 -e CONCURRENCY=1,10,25,50,100 tools npm run load:card
+```
+
+`MODE=both` (default) runs separate status and download ramps. Use `status` or `download` to time just one endpoint. `LOAD_SECONDS` sets each stage's duration (default 10), `CONCURRENCY` sets the closed-loop stages (default `10,25,50,100`), and `REQUEST_TIMEOUT_MS` defaults to 5000. Compose sets `CREDENTIALS_URL`. For a host run against the same stack, use `CREDENTIALS_URL=http://127.0.0.1:3002 npm run load:card`.
+
+Preflight checks rejected credentials, matches status to the Credentials roster, checks the candidate and card ID in each PDF, and downloads each PDF twice to establish 12 stable, distinct SHA-256 digests. Those reads warm the cache. Timed responses must match the candidate's expected status or PDF digest. Each stage emits one JSON line with HTTP status and failure counts, end-to-end latency percentiles, request rates, and verified PDF throughput. A failed preflight, failed request, or empty stage exits nonzero. These measurements cover a warm-start, 12-candidate dataset on one shared local host. Cache hits are unmeasured and entries can expire during longer ramps.
+
 ## Worker scaling and inspection
 
 ```sh
