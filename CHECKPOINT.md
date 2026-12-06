@@ -2,6 +2,15 @@
 
 Candidate authorized implementation; one writer; zero incremental expenditure. Feature freeze target 6 December 14:00 IST; official deadline 23:59 IST. No deadline guarantee.
 
+## S3 Docker hostname repair — 6 December 2026 (latest)
+- Read adjacent `../algohire-research-2026-12-05/host-verify.log`: host reports healthy infrastructure, typecheck and 12/12 unit tests passed; integration 3/4 passed, with S3 CreateBucket failing `NoSuchBucket`. User reports actual Docker startup succeeded. Earlier sandbox startup blockers below are historical.
+- Confirmed installed S3rver virtual-host middleware treats Docker hostname `minio` as a bucket and prepends it to the request path. Set only `vhostBuckets:false` in the constructor; the SigV4 HMAC validation gate is unchanged.
+- Regression uses an actual AWS SDK endpoint `http://minio:<ephemeral-port>` with client-local DNS lookup to loopback, preserving the hostname in the signed Host header. No system DNS/hosts changes. Before the fix: IP test passed; `minio` test reproduced `NoSuchBucket` at CreateBucket. After: both hostname paths pass bucket creation and signed byte roundtrip; unsigned bucket/object reads, forged signatures and SDK wrong-secret requests return 403.
+- Independently ran `npm run check`: PASS. `node --import tsx --test tests/*.test.ts`: PASS, **13/13**, using approved local socket execution. Initial `npx tsx --test tests/storage.test.ts` was blocked by sandbox IPC socket EPERM; this is not a test pass. Local S3 children were stopped by test cleanup.
+- No Compose commands run during this repair. Host rebuild and integration verification remain pending; no integration pass or live workflow completion claimed. Supervisor: `docker compose up --build -d --wait`, then `./scripts/verify.sh` after this writer exits.
+- Scope: `scripts/object-store.cjs`, `tests/storage.test.ts`, this checkpoint. No paid resources, security bypass, account/global settings, deployment or competing writers.
+- GitHub read-only check confirms `atinsharma24/algohire-parikshahub` is private; origin is its HTTPS URL and current branch is main. `git add scripts/object-store.cjs tests/storage.test.ts CHECKPOINT.md` failed: `.git/index.lock: Operation not permitted` under the read-only Git metadata restriction. No commit or push attempted after that failure. Supervisor commands: `git add scripts/object-store.cjs tests/storage.test.ts CHECKPOINT.md`; `git commit -m "fix: preserve path-style S3 buckets on Docker hostnames"`; `git push origin main` (normal push only).
+
 ## Current milestone
 - Read both complete architecture reports, private brief/update, prior checkpoint and solution.
 - Host preflight reported successful install, typecheck and 6 tests. Independently reran baseline: typecheck, 6 tests and Vite build passed.

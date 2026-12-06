@@ -28,7 +28,8 @@ function validSignature(ctx){
  const key=mac(mac(mac(mac('AWS4S3RVER',day),region),'s3'),'aws4_request');
  return timingSafeEqual(mac(key,stringToSign),Buffer.from(signature,'hex'));
 }
-const server=new S3rver({address:process.env.OBJECT_ADDRESS||'0.0.0.0',port:Number(process.env.OBJECT_PORT||9000),directory:process.env.OBJECT_DIRECTORY||'/objects',silent:true});
+// SDK clients use path-style buckets; Docker service names are not bucket names.
+const server=new S3rver({address:process.env.OBJECT_ADDRESS||'0.0.0.0',port:Number(process.env.OBJECT_PORT||9000),directory:process.env.OBJECT_DIRECTORY||'/objects',silent:true,vhostBuckets:false});
 server.middleware.unshift(async(ctx,next)=>{
  if(ctx.path==='/health'){ctx.body='ready';return;}
  let valid=false;try{valid=validSignature(ctx);}catch{}
