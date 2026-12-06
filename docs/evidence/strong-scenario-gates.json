@@ -1,0 +1,62 @@
+{
+  "testedCommit": "04243b7",
+  "date": "2026-12-06",
+  "exit": 0,
+  "scenarioGates": [
+    5,
+    16
+  ],
+  "evidence": [
+    {
+      "scenario": 5,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 1068,
+      "result": {
+        "oldCard": "a6f5f67b-6701-4f99-ba43-5b433c530063",
+        "newCard": "718c199f-02fe-437b-bb87-d5b2705198ae",
+        "version": 2,
+        "unchangedCards": 11,
+        "priority": 0,
+        "elapsedMs": 392
+      }
+    },
+    {
+      "scenario": 7,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 704,
+      "result": {
+        "sheets": 12,
+        "resumed": 6,
+        "interruptedImage": {
+          "sheetId": "exam-2026-demo-4-shift-2",
+          "declaredBytes": 60,
+          "bytesSent": 30,
+          "shortBodyStatus": 422
+        },
+        "duplicateBatches": 2,
+        "conflicts": 1
+      }
+    },
+    {
+      "scenario": 16,
+      "seed": 20261205,
+      "passed": true,
+      "elapsedMs": 31031,
+      "result": {
+        "quarantined": 1,
+        "followingScored": 11,
+        "workflow": "blocked",
+        "alerts": 2
+      }
+    }
+  ],
+  "logSha256": "b174ad47dd091647e2a076b6d955c2164716567b820e7b34e31ca41b6940bbf8",
+  "limitations": [
+    "12 synthetic candidates, separate fresh projects",
+    "not a complete combined regression",
+    "dedicated late-sheet and race integration tests not established by these scenario runs",
+    "no production scale claim"
+  ]
+}
