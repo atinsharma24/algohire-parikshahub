@@ -84,7 +84,14 @@ export function assessment(app:express.Express){
  });
  app.post('/keys',admin,async(req,res)=>{
   const b=z.object({version:z.number().int().positive(),content:z.record(z.string(),z.array(question).min(4).max(150)),reason:z.string().min(1)}).parse(req.body);
-  await transaction(async c=>{const r=await c.query('SELECT content=$2::jsonb AS matches FROM answer_keys WHERE version=$1',[b.version,JSON.stringify(b.content)]);if(r.rowCount){if(!r.rows[0].matches)throw new HttpError(409,'Immutable key conflict');return;}await c.query('INSERT INTO answer_keys(version,content,reason) VALUES($1,$2,$3)',[b.version,b.content,b.reason]);});res.status(201).json({version:b.version});
+  const content=JSON.stringify(b.content);
+  await transaction(async c=>{
+   await c.query('INSERT INTO answer_keys(version,content,reason) VALUES($1,$2,$3) ON CONFLICT (version) DO NOTHING',[b.version,content,b.reason]);
+   // A separate statement sees the committed winner after a concurrent insert.
+   const {matches}=(await c.query('SELECT content=$2::jsonb AS matches FROM answer_keys WHERE version=$1',[b.version,content])).rows[0];
+   if(!matches)throw new HttpError(409,'Immutable key conflict');
+  });
+  res.status(201).json({version:b.version});
  });
  app.post('/workflows',admin,async(req,res)=>{
   const b=z.object({keyVersion:z.number().int(),reason:z.string().min(1)}).parse(req.body);

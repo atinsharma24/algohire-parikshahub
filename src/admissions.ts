@@ -69,6 +69,9 @@ export async function allocationJob(job:Job){
   const policy:AllocationPolicy=prior[0]?.policy||currentAllocationPolicy;
   const plan=planAllocation(candidates,seats,policy),assignments=plan.assignments,outputHash=hash([...assignments].map(([candidateId,s])=>[candidateId,s.id]));
   if(prior.length){if(prior[0].input_hash!==inputHash)throw new Error('Frozen allocation cohort changed');if(prior[0].output_hash!==outputHash)throw new Error('Allocation output hash mismatch');if(await allocationTableHash(c)!==outputHash)throw new Error('Allocation table mismatch');return;}
+  // An empty cohort must never activate a run or emit AllocationClosed: that would
+  // irreversibly freeze zero candidates. Record an explicit outcome; the job completes done.
+  if(!candidates.length){await c.query('INSERT INTO alerts(id,job_id,reason) VALUES($1,$2,$3)',[randomUUID(),job.id,'Allocation not activated: no eligible candidates']);return;}
   // Same deterministic blocked input is evidence already recorded, not a retry.
   if((await c.query('SELECT 1 FROM allocation_runs WHERE input_hash=$1',[inputHash])).rowCount)return;
   const runId=randomUUID(),blocked=plan.unplaced.length>0;

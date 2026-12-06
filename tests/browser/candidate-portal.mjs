@@ -46,6 +46,8 @@ async function exercisePortal() {
   const retryUpload = () => button('#section-photo', 'Retry Upload (Same Key)');
   const cardDownload = () => button('#section-card', 'Download Admit Card PDF');
   const refreshCard = () => button('#section-card', 'Refresh Status').click();
+  const verifyQr = () => button('#section-qr', 'Verify Card QR').click();
+  const qrResult = () => text('#section-qr').includes('Checked ID:');
   let fileInput = await waitFor(() => document.querySelector('#candidate-photo-input'), 'Portal did not mount');
   function choose(name, width) {
     const data = new DataTransfer();
@@ -105,6 +107,12 @@ async function exercisePortal() {
   await waitFor(() => text('#section-photo').includes('identical.png'), 'Identical file was not staged');
   check(key() === retainedKey, 'Identical bytes changed the retry key');
 
+  const oldQrPath = '/credentials/qr/active-card-2';
+  button('#section-qr', 'Use current card ID').click();
+  await waitFor(() => document.querySelector('#qr-card-id-input').value === 'active-card-2', 'Pre-reissue QR autofill failed');
+  verifyQr();
+  reply(await take(oldQrPath, null), { valid: true });
+  await waitFor(qrResult, 'Pre-reissue QR result did not render');
   const pdf = () => new Response('%PDF-1.7', { headers: { 'content-type': 'application/pdf' } });
   cardDownload().click();
   const stalePdf = await take(download);
@@ -112,6 +120,9 @@ async function exercisePortal() {
   const staleRead = await take(card);
   upload().click();
   const submission = await take(photo);
+  await waitFor(() => !qrResult(), 'Reissue kept a pre-upload QR result visible');
+  verifyQr();
+  const overlappingQr = await take(oldQrPath, null);
   check(submission.headers.get('idempotency-key') === retainedKey, 'Upload used a different key from the staged file');
   check(staleRead.signal.aborted && stalePdf.signal.aborted, 'Photo POST left stale card work active');
   stalePdf.resolve(pdf());
@@ -119,10 +130,13 @@ async function exercisePortal() {
   check(downloadClicks.length === 0, 'A PDF from before the upload was saved');
   reply(submission, { cardId: 'active-card-3', version: 3 }, 202);
   const reconciliation = await take(card);
+  check(overlappingQr.signal.aborted, 'Accepted reissue left an overlapping QR check active');
+  reply(overlappingQr, { valid: true });
   check(cardDownload().disabled && !text('#section-card').includes('is in progress'), 'Receipt was treated as current card status');
   reply(reconciliation, { state: 'reissuing', version: 3 }, 202);
   reply(staleRead, ready('stale-after-upload', 2));
   await waitFor(() => text('#section-card').includes('reissue (v3)'), 'Status did not show authoritative reissue');
+  check(!qrResult(), 'Late QR response restored a verdict after accepted reissue');
   check(!text('#section-card').includes('stale-after-upload'), 'Late ready response undid reissue');
   reply(await take(card), ready('active-card-3', 3));
   await waitFor(() => !cardDownload().disabled, 'Polling did not restore download after publication');
@@ -177,8 +191,19 @@ async function exercisePortal() {
   const gatewayRetry = await take(photo);
   check(gatewayRetry.headers.get('idempotency-key') === retainedKey, 'Retry changed the ambiguous request key');
   check(gatewayRetry.body.toString() === interruptedPhoto.body.toString(), 'Retry changed the submitted bytes');
+  const qrInput = document.querySelector('#qr-card-id-input');
+  function editQr(value) {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(qrInput, value);
+    qrInput.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  editQr('active-card-3');
+  await pause();
+  verifyQr();
+  reply(await take('/credentials/qr/active-card-3', null), { valid: true });
+  await waitFor(qrResult, 'QR result during upload did not render');
   reply(gatewayRetry, { error: 'Gateway timeout' }, 504);
   await waitFor(retryUpload, 'Gateway timeout did not preserve retry state');
+  check(!qrResult(), 'Ambiguous reissue kept an overlapping QR result visible');
   check(cardDownload().disabled && key() === retainedKey, 'Gateway timeout settled the ambiguous POST');
 
   retryUpload().click();
@@ -190,14 +215,20 @@ async function exercisePortal() {
   reply(afterRetry, ready('active-card-4', 4));
   await waitFor(() => !cardDownload().disabled, 'The reconciled card did not restore PDF download');
 
-  const qrInput = document.querySelector('#qr-card-id-input');
   button('#section-qr', 'Use current card ID').click();
   await waitFor(() => qrInput.value === 'active-card-4', 'Autofill did not use the current card ID');
   button('#section-qr', 'Verify Card QR').click();
   const qrPath = '/credentials/qr/active-card-4';
   reply(await take(qrPath, null), { valid: true });
   await waitFor(() => text('#section-qr').includes('Checked ID:'), 'QR result did not render');
-  button('#section-qr', 'Verify Card QR').click();
+  editQr('different-card');
+  await waitFor(() => !qrResult(), 'Editing the ID kept the previous QR result visible');
+  verifyQr();
+  const editedQr = await take('/credentials/qr/different-card', null);
+  button('#section-qr', 'Use current card ID').click();
+  await waitFor(() => editedQr.signal.aborted && qrInput.value === 'active-card-4', 'Autofill did not cancel the preceding QR check');
+  reply(editedQr, { valid: true });
+  verifyQr();
   const previousQr = await take(qrPath, null);
 
   cardDownload().click();

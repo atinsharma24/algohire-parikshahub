@@ -710,6 +710,19 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
     };
   }, []);
 
+  function clearQrCheck() {
+    qrAbortRef.current?.abort();
+    qrAbortRef.current = null;
+    setQrResult(null);
+    setQrError(null);
+    setQrLoading(false);
+  }
+
+  function updateQrInput(value: string) {
+    clearQrCheck();
+    setQrInput(value);
+  }
+
   function handleCandidateChange(event: ChangeEvent<HTMLSelectElement>) {
     const nextToken = event.target.value;
     if (nextToken === token) return;
@@ -718,12 +731,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
     cardReadRef.current?.controller.abort();
     stopCardPolling();
     cancelDownload();
-    qrAbortRef.current?.abort();
-    qrAbortRef.current = null;
-    setQrInput('');
-    setQrResult(null);
-    setQrError(null);
-    setQrLoading(false);
+    updateQrInput('');
 
     const pending = pendingPhotos.get(nextToken);
     photoSelectionRef.current = pending?.photo.selection ?? 0;
@@ -902,6 +910,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
     cardReadRef.current?.controller.abort();
     stopCardPolling();
     cancelDownload();
+    clearQrCheck();
     setDownloadNotice(null);
     setDownloadError(null);
     setCardData(null);
@@ -922,6 +931,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
       );
       if (signal.aborted) return;
 
+      if (outcome.ok || outcome.retryableWithSameKey) clearQrCheck();
       if (outcome.ok || !outcome.retryableWithSameKey) pendingPhotos.delete(token);
       if (outcome.ok) {
         setPhotoReceipt(outcome.receipt);
@@ -931,6 +941,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
       }
     } catch (err) {
       if (signal.aborted) return;
+      clearQrCheck();
       setPhotoError(networkErrorMessage(err) ?? (err instanceof Error ? err.message : String(err)));
       setPhotoErrorStatus(null);
     } finally {
@@ -952,27 +963,25 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
   async function handleQrSubmit(event: FormEvent) {
     event.preventDefault();
     const trimmed = qrInput.trim();
+    clearQrCheck();
     if (!trimmed) {
       setQrError('Enter a card UUID to verify.');
-      setQrResult(null);
       return;
     }
-    qrAbortRef.current?.abort();
     const controller = new AbortController();
     qrAbortRef.current = controller;
 
     setQrLoading(true);
-    setQrError(null);
     try {
       const result = await checkPublicQr(trimmed, controller.signal);
       if (controller.signal.aborted) return;
       setQrResult({ checkedId: trimmed, valid: result.valid });
     } catch (err) {
       if (isAbortError(err, controller.signal)) return;
-      setQrResult(null);
       setQrError(requestErrorMessage(err));
     } finally {
       if (!controller.signal.aborted) {
+        qrAbortRef.current = null;
         setQrLoading(false);
       }
     }
@@ -1429,7 +1438,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
                       className="cp-input"
                       type="text"
                       value={qrInput}
-                      onChange={(e) => setQrInput(e.target.value)}
+                      onChange={(e) => updateQrInput(e.target.value)}
                       placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
                       autoComplete="off"
                       spellCheck={false}
@@ -1438,10 +1447,7 @@ export default function CandidatePortal({ pendingPhotos }: { pendingPhotos: Map<
                       <button
                         type="button"
                         className="cp-btn cp-btn-secondary"
-                        onClick={() => {
-                          setQrInput(activeCardId);
-                          setQrError(null);
-                        }}
+                        onClick={() => updateQrInput(activeCardId)}
                       >
                         Use current card ID
                       </button>

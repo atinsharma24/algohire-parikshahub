@@ -102,7 +102,12 @@ if(['all','4'].includes(selected))await step(4,cards);
 if(selected==='5')await step(5,(await import('./scenario5.js')).scenario5);
 if(['all','7','10','11','16'].includes(selected))await step(7,uploads);
 if(['all','10','11'].includes(selected))await step(10,scoring);
-if(['all','11'].includes(selected)){const jobs=await request(assessment,'/admin/jobs'),f=jobs.faults.find((f:any)=>f.kind==='score');assert.equal(f?.hits,1);assert.ok(jobs.jobs.find((j:any)=>j.id===f.last_job)?.attempts>=2);console.log(JSON.stringify({scenario:11,passed:true,crashedJob:f.last_job,seed}));}
+if(['all','11'].includes(selected)){
+ const jobs=await request(assessment,'/admin/jobs'),fault=jobs.faults.find((f:any)=>f.kind==='score');
+ assert.equal(fault?.hits,1);assert.ok(jobs.jobs.find((j:any)=>j.id===fault.last_job)?.attempts>=2);
+ const line={scenario:11,passed:true,crashedJob:fault.last_job,seed};
+ output.push(line);console.log(JSON.stringify(line));
+}
 
 
 if(selected==='16')await step(16,async()=>{

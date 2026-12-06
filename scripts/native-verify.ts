@@ -24,6 +24,7 @@ try{
  run('node',['--import','tsx','--test',
   'tests/integration/runtime.test.ts',
   'tests/integration/immutability.test.ts',
+  'tests/integration/answer-key-registration.test.ts',
   'tests/integration/allocation.test.ts',
   'tests/integration/publication.test.ts',
   'tests/integration/results.test.ts',

@@ -6,12 +6,57 @@ import {allocate,type Candidate,type Seat} from '../../src/domain.js';
 import {allocateReference} from '../reference/allocation-v1.js';
 import express from 'express';
 import {pool,transaction} from '../../src/db.js';
-import {admissions,allocationJob,allocationVerificationJob} from '../../src/admissions.js';
+import {admissions,allocationJob,allocationVerificationJob,observe} from '../../src/admissions.js';
 import {claim,enqueue} from '../../src/jobs.js';
 after(()=>pool.end());
 // Only run against the fresh native harness, never an existing service database.
 const isolated=process.env.ISOLATED_ALLOCATION_TEST==='1';
 async function job(kind:string){await transaction(c=>enqueue(c,kind,randomUUID(),{},'allocation-test'));const j=await claim(kind);assert.ok(j);return j;}
+test('empty eligible cohort never activates or closes allocation; later payment enables allocation and verification',{skip:!isolated},async()=>{
+ const eligible=async()=>(await pool.query("SELECT count(*)::int n FROM candidates c LEFT JOIN payments p ON p.candidate_id=c.id WHERE p.state='paid' OR c.waived")).rows[0].n;
+ const count=async(sql:string,args:unknown[]=[])=>(await pool.query(sql,args)).rows[0].n as number;
+ const closedEvents=()=>count("SELECT count(*)::int n FROM outbox WHERE type IN ('SeatAllocated','AllocationClosed')");
+ const paymentKey=`allocation-test:${randomUUID()}`,paymentEvent=randomUUID();
+ // Fresh seeded harness: nobody has paid or been waived yet.
+ assert.equal(await eligible(),0);assert.equal(await count('SELECT count(*)::int n FROM allocation_runs'),0);
+ try{
+  await pool.query("INSERT INTO payments VALUES('demo-1',$1,'pending',50000)",[paymentKey]);
+  for(let attempt=0;attempt<2;attempt++){
+   const empty=await job('allocate');await allocationJob(empty);
+   assert.equal(await count('SELECT count(*)::int n FROM allocation_runs'),0);
+   assert.equal(await count('SELECT count(*)::int n FROM allocations'),0);
+   assert.equal(await closedEvents(),0);
+   assert.equal((await pool.query('SELECT state FROM jobs WHERE id=$1',[empty.id])).rows[0].state,'done');
+   const alerts=(await pool.query('SELECT reason FROM alerts WHERE job_id=$1',[empty.id])).rows;
+   assert.equal(alerts.length,1);assert.match(alerts[0].reason,/no eligible candidates/);
+  }
+  assert.equal(await observe(paymentKey,'success','callback',paymentEvent),'paid');assert.equal(await eligible(),1);
+  const first=await job('allocate');await allocationJob(first);
+  assert.equal((await pool.query('SELECT state FROM jobs WHERE id=$1',[first.id])).rows[0].state,'done');
+  const runs=(await pool.query('SELECT * FROM allocation_runs')).rows;assert.equal(runs.length,1);assert.equal(runs[0].status,'active');
+  const pairs=(await pool.query('SELECT candidate_id,seat_id FROM allocations ORDER BY candidate_id')).rows;assert.equal(pairs.length,1);assert.equal(pairs[0].candidate_id,'demo-1');
+  const closed=(await pool.query("SELECT payload FROM outbox WHERE type='AllocationClosed'")).rows;assert.equal(closed.length,1);
+  assert.equal(closed[0].payload.data.allocationId,runs[0].id);assert.equal(closed[0].payload.data.expectedCount,1);
+  const verify=await job('allocate-verify');await allocationVerificationJob(verify);
+  const v=(await pool.query('SELECT v.matches,j.state FROM allocation_verifications v JOIN jobs j ON j.id=v.job_id WHERE v.job_id=$1',[verify.id])).rows[0];
+  assert.equal(v.matches,true);assert.equal(v.state,'done');
+  // Repeating against the same cohort is a deterministic no-op: same run, table, single close.
+  const again=await job('allocate');await allocationJob(again);
+  assert.equal((await pool.query('SELECT state FROM jobs WHERE id=$1',[again.id])).rows[0].state,'done');
+  const repeated=(await pool.query('SELECT * FROM allocation_runs')).rows;assert.equal(repeated.length,1);
+  assert.equal(repeated[0].id,runs[0].id);assert.equal(repeated[0].input_hash,runs[0].input_hash);assert.equal(repeated[0].output_hash,runs[0].output_hash);
+  assert.deepEqual((await pool.query('SELECT candidate_id,seat_id FROM allocations ORDER BY candidate_id')).rows,pairs);
+  assert.equal(await count("SELECT count(*)::int n FROM outbox WHERE type='AllocationClosed'"),1);
+  console.log(JSON.stringify({emptyAllocationNotActivated:true,laterAllocationRun:runs[0].id}));
+ }finally{
+  // Reset only this fresh isolated harness fixture for the following tests.
+  await pool.query('DELETE FROM allocation_verifications');await pool.query('DELETE FROM allocations');await pool.query('DELETE FROM allocation_runs');
+  await pool.query("DELETE FROM outbox WHERE type IN ('SeatAllocated','AllocationClosed')");
+  await pool.query("DELETE FROM outbox WHERE type='PaymentConfirmed' AND payload->>'traceId'=$1",[paymentEvent]);
+  await pool.query('DELETE FROM payment_evidence WHERE provider_key=$1',[paymentKey]);
+  await pool.query('DELETE FROM payments WHERE provider_key=$1',[paymentKey]);
+ }
+});
 test('persisted v1 run remains v1 even when new v2 would produce another matching',{skip:!isolated},async()=>{
  const originalSeats=(await pool.query('SELECT * FROM seats ORDER BY id')).rows;
  await pool.query("UPDATE candidates SET waived=true WHERE id IN ('demo-1','demo-2','demo-3')");
