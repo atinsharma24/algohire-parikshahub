@@ -54,6 +54,20 @@ export async function deliverNoticeReceipts() {
     }
   }
 }
+const noticeFixtureConfig = z.object({fixtures: z.array(z.object({key: noticeSubmission.shape.key,
+  outcome: z.enum(['delivered','dropped','rejected']), delayMs: z.number().int().min(0).max(3600000),
+  firstAck: z.enum(['normal','lost','slow'])}).strict()).max(10000),
+  smsPerSecond: z.number().int().min(1).max(100).default(100),
+  whatsappPerSecond: z.number().int().min(1).max(10000).default(500)}).strict();
+export async function configureNoticeFixtures(c: PoolClient, b: z.infer<typeof noticeFixtureConfig>) {
+  await c.query('SELECT channel FROM notice_vendor_limits ORDER BY channel FOR UPDATE');
+  if ((await c.query('SELECT 1 FROM notice_vendor_operations LIMIT 1')).rowCount) throw new HttpError(409, 'Fixtures require an unused simulator');
+  for (const f of b.fixtures) await c.query(`INSERT INTO notice_vendor_fixtures VALUES($1,$2,$3,$4)
+    ON CONFLICT(provider_key) DO UPDATE SET outcome=$2,delay_ms=$3,first_ack=$4`, [f.key, f.outcome, f.delayMs, f.firstAck]);
+  await c.query(`UPDATE notice_vendor_limits
+    SET per_second=CASE channel WHEN 'sms' THEN $1::integer ELSE $2::integer END`,
+    [b.smsPerSecond, b.whatsappPerSecond]);
+}
 export function noticeSimulatorApp() {
   const app = express();
   app.use(express.json({limit: '32kb'}));
@@ -83,18 +97,8 @@ export function noticeSimulatorApp() {
     res.json({at});
   });
   app.post('/admin/notice-fixtures', admin, async (req, res) => {
-    const b = z.object({fixtures: z.array(z.object({key: noticeSubmission.shape.key,
-      outcome: z.enum(['delivered','dropped','rejected']), delayMs: z.number().int().min(0).max(3600000),
-      firstAck: z.enum(['normal','lost','slow'])}).strict()).max(10000),
-      smsPerSecond: z.number().int().min(1).max(100).default(100),
-      whatsappPerSecond: z.number().int().min(1).max(10000).default(500)}).strict().parse(req.body);
-    await transaction(async c => {
-      await c.query('SELECT channel FROM notice_vendor_limits ORDER BY channel FOR UPDATE');
-      if ((await c.query('SELECT 1 FROM notice_vendor_operations LIMIT 1')).rowCount) throw new HttpError(409, 'Fixtures require an unused simulator');
-      for (const f of b.fixtures) await c.query(`INSERT INTO notice_vendor_fixtures VALUES($1,$2,$3,$4)
-        ON CONFLICT(provider_key) DO UPDATE SET outcome=$2,delay_ms=$3,first_ack=$4`, [f.key, f.outcome, f.delayMs, f.firstAck]);
-      await c.query("UPDATE notice_vendor_limits SET per_second=CASE channel WHEN 'sms' THEN $1 ELSE $2 END", [b.smsPerSecond, b.whatsappPerSecond]);
-    });
+    const b = noticeFixtureConfig.parse(req.body);
+    await transaction(c => configureNoticeFixtures(c, b));
     res.json({configured: true});
   });
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

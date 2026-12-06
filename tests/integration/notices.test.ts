@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import pg, {type PoolClient} from 'pg';
 import {releaseNoticePage} from '../../src/notice-release.js';
 import {acceptNoticePage, claimNotice, finishNotice, noticeReport, planFallback, planNotice, recordNoticeReceipt, type NoticeClaim} from '../../src/notices.js';
-import {submitSimulatedNotice} from '../../src/notice-simulator.js';
+import {configureNoticeFixtures, submitSimulatedNotice} from '../../src/notice-simulator.js';
 import {providerKey} from '../../src/notice-contract.js';
 import {identityDigest} from '../../src/result-contract.js';
 
@@ -86,6 +86,21 @@ test('durable notification core on PostgreSQL', {skip: !database, timeout: 12000
       assert.equal(pages.rows.filter(row => row.data.revision === 2 && row.data.expectedCount === 10_001).length, 101);
       assert.equal(pages.rows.filter(row => row.data.revision === 3 && row.data.expectedCount === 1).length, 1);
     });
+    await t.test('simulator fixture configuration persists fixtures and per-channel limits', async () => {
+      const fixtures = [
+        {key: providerKey(1, 'fixture-1', 'sms'), outcome: 'dropped', delayMs: 0, firstAck: 'normal'},
+        {key: providerKey(1, 'fixture-2', 'sms'), outcome: 'delivered', delayMs: 120000, firstAck: 'normal'},
+        {key: providerKey(1, 'fixture-3', 'sms'), outcome: 'delivered', delayMs: 61000, firstAck: 'normal'},
+      ] as const;
+      await tx(simulator, c => configureNoticeFixtures(c, {fixtures: [...fixtures], smsPerSecond: 99, whatsappPerSecond: 499}));
+      const stored = await simulator.query(`SELECT provider_key AS key, outcome, delay_ms AS "delayMs", first_ack AS "firstAck"
+        FROM notice_vendor_fixtures ORDER BY provider_key`);
+      assert.deepEqual(stored.rows, [...fixtures].sort((a, b) => a.key.localeCompare(b.key)));
+      const limits = async () => (await simulator.query('SELECT channel,per_second FROM notice_vendor_limits ORDER BY channel')).rows;
+      assert.deepEqual(await limits(), [{channel: 'sms', per_second: 99}, {channel: 'whatsapp', per_second: 499}]);
+      await tx(simulator, c => configureNoticeFixtures(c, {fixtures: [...fixtures], smsPerSecond: 100, whatsappPerSecond: 500}));
+      assert.deepEqual(await limits(), [{channel: 'sms', per_second: 100}, {channel: 'whatsapp', per_second: 500}]);
+    });
     const claims: NoticeClaim[] = [];
     await t.test('two workers claim each channel once; acceptance loss reuses a provider key', async () => {
       for (let i = 0; i < 5; i++) {
@@ -94,10 +109,6 @@ test('durable notification core on PostgreSQL', {skip: !database, timeout: 12000
       }
       assert.equal(claims.length, 9);
       assert.equal(new Set(claims.map(c => c.provider_key)).size, 9);
-      const fixture = async (n: number, outcome: string, delay: number) => simulator.query('INSERT INTO notice_vendor_fixtures VALUES($1,$2,$3,$4)', [providerKey(1, `fixture-${n}`, 'sms'), outcome, delay, 'normal']);
-      await fixture(1, 'dropped', 0);
-      await fixture(2, 'delivered', 120000);
-      await fixture(3, 'delivered', 61000);
       for (const claim of claims) {
         const body = {key: claim.provider_key, revision: 1, candidateId: claim.candidate_id, channel: 'sms', template: 'result-available-v1'};
         const accepted = await tx(simulator, c => submitSimulatedNotice(c, body));
