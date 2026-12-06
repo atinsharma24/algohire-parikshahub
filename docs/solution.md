@@ -77,7 +77,7 @@ Historical host evidence at `7a614c5` covers 12 synthetic candidates. The histor
 | 2 deterministic compatible allocation | Native SQL/HTTP/verification-worker pass and tamper-failure proof; 2,000 v1 equivalence fixtures plus exhaustive oracles; full Docker/broker/900k runner pending |
 | 3 centre cancellation | Not implemented |
 | 4 card worker killed after upload | Historical host baseline PASS with synchronized SIGKILL/lease recovery |
-| 5 photo update urgency | Not implemented; version/priority foundations exist |
+| 5 photo update urgency | Credentials reissue, immediate QR revocation and reserved worker implemented. Host verification pending |
 | 6 concurrent card release | Basic status/download and byte cache; load unverified |
 | 7 interrupted/resumed duplicate batches | Historical host baseline PASS at whole-image receipt boundaries; late-sheet freeze limit remains |
 | 8 human review | Quarantine/required-sheet barrier only; review UI/resolution absent |
@@ -101,7 +101,7 @@ Historical host evidence at `7a614c5` covers 12 synthetic candidates. The histor
 5. Mark lineage: retained digest/key/scorer/normalization graph; human answer revisions absent.
 6. Complete scoring gates scheduling, and all rows stage in one serving transaction. The serving clock determines eligibility in one query. Fresh-project host verification is pending.
 7. Scheduled and projected revisions are immutable. The serving path accepts consecutive revisions of the same cohort with a newer key and later minute. Same-key normalization corrections and department updates remain roadmap work.
-8. Current online QR pointer exists; cancellation/withdrawal flow absent.
+8. Credentials serves the current online QR pointer and immediately revokes obsolete cards at photo acceptance. Cancellation remains pending implementation.
 9. Notification invariant not implemented.
 10. Synthetic candidate tokens scope card and result reads. Private S3 signed-roundtrip and unsigned, forged and wrong-secret rejection tests have historical passing evidence. Production identity and all-role privacy remain beyond the current implementation.
 

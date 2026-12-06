@@ -31,6 +31,8 @@ services:
     ports: !reset []
   credentials:
     ports: !reset []
+  credentials-qr:
+    ports: !reset []
   assessment:
     ports: !reset []
   serving:

@@ -12,7 +12,7 @@ With a container runtime and Compose installed:
 docker compose up --build -d --wait
 ```
 
-This starts the local project containers, applies additive checksummed migrations, seeds 12 invented candidates and 18 seat slots across three shifts, and starts the Vite UI at http://localhost:5173. Admissions, credentials, assessment and serving listen on loopback ports 3001–3004, respectively. Infrastructure has no public host ports. The `minio` Compose service runs a private, disk-backed S3rver subset.
+This starts the local project containers, applies additive checksummed migrations, seeds 12 invented candidates and 18 seat slots across three shifts, and starts the Vite UI at http://localhost:5173. Admissions, credentials, assessment and serving listen on loopback ports 3001–3004, respectively. The standalone Credentials QR API listens on loopback port 3005. Infrastructure has no public host ports. The `minio` Compose service runs a private, disk-backed S3rver subset.
 
 Demo candidate tokens are `demo-token-1` through `demo-token-12`. Use `local-admin` for staff APIs and `local-internal` for the hub and gateway callback. The UI supports candidate payment and card checks. Timed results and candidate revision history are available through the serving API.
 
@@ -25,7 +25,10 @@ docker compose run --rm tools npm run check
 docker compose run --rm tools npm test
 docker compose run --rm tools npm run test:integration
 docker compose run --rm tools npm run scenario -- all
+docker compose run --rm tools npm run scenario -- 5
 ```
+
+Scenario 5 uses the candidate photo endpoint and both QR routes to verify an urgent admit-card replacement. [Credentials design and verification](docs/decisions/0019-credentials-authority.md)
 
 The runner establishes prerequisites and checks a scaled-down cohort through real HTTP APIs. `SEED=20261205` controls synthetic answers. `all` covers 1,2,4,7,10,11. A **fresh project namespace** is required for a new synchronized fault run, because completed immutable artifacts are deliberately not reset. Never remove existing volumes to get a green test.
 

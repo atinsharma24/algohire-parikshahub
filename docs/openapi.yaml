@@ -95,12 +95,48 @@ paths:
               schema: {type: string, format: binary}
             application/json:
               schema: {type: object}
-        '202': {description: Awaiting allocation or generation}
+        '202': {description: Awaiting allocation, initial generation or reissue}
         '401': {description: Invalid token}
+        '409': {description: Active card changed during download. Retry.}
+  /photo:
+    post:
+      tags: [credentials]
+      summary: Accept a photo for the authenticated candidate and immediately revoke their old card
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema: {type: string, format: binary}
+      responses:
+        '202':
+          description: Durable reissue receipt. Check card readiness separately.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cardId, version]
+                properties:
+                  cardId: {type: string, format: uuid}
+                  version: {type: integer, minimum: 1}
+        '400': {description: Invalid UUID or PNG. Use a non-interlaced image no larger than 512 by 512 pixels.}
+        '401': {description: Invalid candidate token}
+        '409': {description: No current seat assignment or idempotency key conflict}
+        '413': {description: Photo exceeds 200 KiB}
+        '415': {description: Content-Type must be image/png}
   /qr/{id}:
     get:
       tags: [credentials]
       summary: Minimal public online validity; no personal details
+      servers:
+        - url: http://localhost:3005
+          description: Standalone Credentials QR API
+        - url: http://localhost:3002
+          description: Owner-local fallback and compatibility route
       security: []
       parameters:
         - in: path

@@ -10,6 +10,8 @@ Exchange `domain` is durable/topic. Routing is `{owner}.{type}`. Durable quorum 
 | SeatAllocated | admissions | credentials: version-1 card + job; assessment: expected roster | candidateId,seat{id,centre,shift,district,ground,scribe},allocationId,dob,photoVersion |
 | AllocationClosed | admissions | assessment: authoritative complete identity manifest | allocationId,expectedCount,identityDigest of sorted candidate IDs |
 | TaskReady | each owner | own subscriber inbox; workers poll durable ledger for recovery | kind,jobId |
+| AdmitCardReissueRequested | credentials | retained acceptance history | candidateId,cardId,version,cause,invalidation |
+| AdmitCardRevoked | credentials | retained immediate revocation history | candidateId,cardId,minValidVersion,cause |
 | AdmitCardIssued | credentials | retained history; card reads remain credentials-owned | candidateId,cardId,version |
 | SheetCaptured | assessment | retained history; local ingestion job committed alongside | sheetId,digest |
 | SheetReady | assessment | retained history | sheetId |

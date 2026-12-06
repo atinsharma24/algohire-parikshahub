@@ -3,7 +3,8 @@ import {randomUUID} from 'node:crypto';
 import {ZodError} from 'zod';
 import {owner,pool,ready} from './db.js';
 import {admissions,allocationJob,allocationVerificationJob} from './admissions.js';
-import {credentials,cardJob} from './cards.js';
+import {credentials,cardJob,qrApi} from './cards.js';
+import {urgentCardPriority} from './card-reissue.js';
 import {assessment,ingestJob,scoringJob,normalisationJob} from './assessment.js';
 import {relay,consume} from './broker.js';
 import {gatewayServer} from './gateway.js';
@@ -13,10 +14,12 @@ import {runtimeApi} from './runtime-api.js';
 import {HttpError} from './http.js';
 import {work} from './jobs.js';
 import {randomUUID as providerEventId} from 'node:crypto';
-await ready();const mode=process.env.MODE||'api';
+const mode=process.env.MODE||'api';
+if(mode==='qr-api'&&owner!=='credentials')throw new Error('QR API requires the credentials owner');
+await ready();
 if(mode==='relay')await relay();
 else if(mode==='consumer')await consume();
-else if(mode==='cards')await work('card',cardJob);
+else if(mode==='cards'||mode==='cards-urgent')await work('card',cardJob,mode==='cards-urgent'?urgentCardPriority:undefined);
 else if(mode==='allocation-verify')await work('allocate-verify',allocationVerificationJob);
 else if(mode==='allocation')await work('allocate',allocationJob);
 else if(mode==='ingest')await work('ingest',ingestJob);
@@ -37,8 +40,11 @@ else if(owner==='simulator'){
  const app=express();app.disable('x-powered-by');app.use(express.json({limit:'2mb'}));
  app.use((req,res,next)=>{req.traceId=req.headers['x-trace-id']?.toString().slice(0,100)||randomUUID();res.setHeader('x-trace-id',req.traceId);res.setHeader('Cache-Control','no-store');next();});
  app.get('/health',async(_req,res)=>{await ready();res.json({owner,status:'ready'});});
- runtimeApi(app);
- if(owner==='admissions')admissions(app);if(owner==='credentials')credentials(app);if(owner==='assessment'){assessment(app);publication(app);}if(owner==='serving')serving(app);
+ if(mode==='qr-api')qrApi(app);
+ else{
+  runtimeApi(app);
+  if(owner==='admissions')admissions(app);if(owner==='credentials')credentials(app);if(owner==='assessment'){assessment(app);publication(app);}if(owner==='serving')serving(app);
+ }
  app.use((err:unknown,req:express.Request,res:express.Response,_next:express.NextFunction)=>{console.error(JSON.stringify({traceId:req.traceId,error:String(err)}));const status=err instanceof HttpError?err.status:err instanceof ZodError?400:500;res.status(status).json({error:status<500?String(err):'Internal error',traceId:req.traceId});});
  app.listen(Number(process.env.PORT||3001),'0.0.0.0',()=>console.log(`${owner} listening`));
 }

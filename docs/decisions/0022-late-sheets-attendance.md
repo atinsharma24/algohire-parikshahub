@@ -1,29 +1,23 @@
-# ADR 0022: Whole-image fallback, late sheets and attendance finality
+# ADR 0022 — Whole-image fallback, late sheets and attendance finality
 
-Status: **Whole-image fallback implemented; late-sheet/attendance roadmap approved, not implemented**. Recorded 6 December 2026.
-
-## Context
-
-Intermittent uploads and offline attendance must not silently lose a sheet or change a frozen/published cohort.
+**Status** · Whole-image retry and late-sheet recovery implemented. Runtime verification pending. Attendance finality remains a design. Updated 6 December 2026.
 
 ## Decision
 
-Retain current bounded whole-image PUT/hash/receipt protocol; byte-offset resume is deferred pending measured need. Future acceptance must allow a previously missing sheet already in the frozen expected roster, with durable rejection/conflict trace for other identities. Wait durably for missing/not-yet-ingested sheets without exhausting attempts; keep quarantine visible. Version attendance per centre/shift source sequence, finalize only with contiguous 1..N and explicit status for every identity. Freeze workflow from final attendance; explicit absent-with-sheet gets a durable flag and is not scored. Hold unknown/conflicting cases; normalization waits for every expected sheet. Post-freeze changes require a new reasoned workflow/revision.
+Keep the bounded 2 MiB whole-image PUT. A hub resumes from the missing entries in its immutable session manifest. Acceptance verifies the SHA-256 of the entire body. The first accepted digest owns the logical identity, and identical retries create at most one receipt per session. Conflicts are recorded once per logical sheet ID and submitted digest. For complete PUTs, the conflict log includes malformed board IDs, candidates outside the roster, wrong shifts, and identities outside the frozen workflow.
 
-## Alternatives
+A workflow freezes its expected sheet IDs, candidate IDs and shifts. A first capture after freeze must match the assessment roster and an existing workflow’s expected identity. Other expected sheets keep scoring while any one sheet is missing or still ingesting. The score job defers for five seconds in the durable ledger and refunds that claim’s attempt under its current lease. Genuine failures consume retries. Malformed scan contents go to quarantine with a correlated alert. Quarantined sheets and exhausted ingestion jobs can block the workflow after scoring retries, while other sheets continue. Normalisation requires every expected identity to have a score for that workflow’s key.
 
-Last-arrival attendance can undo a newer source correction. A final marker with sequence gaps is not final. Dropping a missing candidate from the denominator silently biases results. Refactoring to byte chunks at freeze risks the existing Minimum path.
+The admin `GET /workflows/:id` response lists unresolved inputs in `missing`. Each entry carries `sheetId`, `candidateId`, `shift` and a state of `missing`, `accepted`, `quarantined` or `ingest_failed`. A workflow whose score job already exhausted its retries before this change can use the existing `POST /workflows/:id/resume` operation.
 
 ## Consequences
 
-Current upload freeze rejects missing identities after workflow creation, and demo attendance is assumed present. These remain known limitations. Whole-image retries can be poor on slow unstable links; bandwidth/image-size estimates are assumptions, not measurements. No within-image resume or literal mid-body-abort proof is claimed.
+Whole-image retry can be costly on an unstable link. The packet’s examples use an assumed 200 KB image at 370 kbit/s and a mean 60 seconds between drops. A 2 MiB image on the same link takes roughly 45 seconds per uninterrupted transfer. Revisit byte-offset upload if measured per-image transfer time approaches half the mean time between drops. The current protocol can leave a content-addressed object after a roster rejection because storage precedes database acceptance. Missing jobs poll on the assessment ledger. Queue load at exam scale remains unmeasured.
 
-## Scenario and invariant
+Attendance finality would require a contiguous sequence from each centre and shift through a final marker, explicit status for every candidate, and a durable flag when an absent candidate has a sheet. The demo workflow still uses the allocated roster as its expected cohort. Scenario 15 is unimplemented.
 
-Scenarios 7/8/15/16, invariants 4–6. Preserve accepted bytes and published history; no absent sheet may enter a future attendance-final scoring cohort.
+## Evidence
 
-## Validation evidence
+The scenario 7 runner now sends half an image against the full declared length, interrupts the connection, and checks the missing receipt before verifying the 422 for a complete short body and retrying the whole image. The native tests add server-observed partial bytes and duplicate-hub coverage, a nine-sheet late-upload scoring test with repeated fenced claims, an isolated eleven-good/one-corrupt test, and four 40-action seeded sequences for invariant 4. Those tests are typechecked. The local sandbox denied loopback listener creation before the native verifier started PostgreSQL or object storage.
 
-`src/assessment.ts` and historical scenario 7 prove whole-image receipt resume only. Pending: socket abort/truncated hash retry, late required sheet after workflow freeze, waiting job budget, final marker with gap, out-of-order correction, absent-sheet in both arrival orders and published-cohort immutability. Scenario 15 remains unimplemented.
-
-[Decision index](README.md) · [Evidence ledger](validation.md)
+[Packet E verification record](../evidence/late-sheet-recovery.json) · [Decision index](README.md) · [Evidence ledger](validation.md)

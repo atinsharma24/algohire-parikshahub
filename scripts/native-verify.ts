@@ -21,9 +21,22 @@ try{
  for(const owner of ['admissions','credentials','assessment','simulator','serving']){const env={...process.env,OWNER:owner,DATABASE_URL:database(owner)};run('node',['--import','tsx','src/migrate.ts'],env);run('node',['--import','tsx','src/seed.ts'],env);}
  await child('node',['scripts/object-store.cjs'],{...process.env,OBJECT_DIRECTORY:`${root}/objects`,OBJECT_PORT:String(s3Port),OBJECT_ADDRESS:'127.0.0.1'});
  const s3Url=`http://127.0.0.1:${s3Port}`;for(let i=0;i<100;i++){try{if((await fetch(`${s3Url}/health`)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
- run('node',['--import','tsx','--test','tests/integration/runtime.test.ts','tests/integration/immutability.test.ts','tests/integration/allocation.test.ts','tests/integration/publication.test.ts','tests/integration/results.test.ts'],{
+ run('node',['--import','tsx','--test',
+  'tests/integration/runtime.test.ts',
+  'tests/integration/immutability.test.ts',
+  'tests/integration/allocation.test.ts',
+  'tests/integration/publication.test.ts',
+  'tests/integration/results.test.ts',
+  'tests/integration/late-sheet-recovery.test.ts',
+  'tests/integration/sheet-upload-interruption.test.ts',
+  'tests/integration/corrupt-sheet-isolation.test.ts',
+  'tests/integration/sheet-upload-invariant.test.ts'
+ ],{
   ...process.env,ISOLATED_ALLOCATION_TEST:'1',OWNER:'admissions',DATABASE_URL:database('admissions'),S3_URL:s3Url,
   SERVING_DATABASE_URL:database('serving'),ASSESSMENT_DATABASE_URL:database('assessment')
+ });
+ run('node',['--import','tsx','--test','tests/integration/card-reissue.test.ts'],{
+  ...process.env,ISOLATED_CREDENTIALS_TEST:'1',OWNER:'credentials',DATABASE_URL:database('credentials'),S3_URL:s3Url
  });
  console.log(JSON.stringify({nativeIntegrationPassed:true,retainedData:root,containers:false,brokerTested:false}));
 }finally{

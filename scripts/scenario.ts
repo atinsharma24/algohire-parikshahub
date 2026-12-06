@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {admissions,credentials,assessment,gateway,request,until} from './client.js';
 import {scanImage} from '../src/assessment.js';
+import {interruptUpload} from './upload-interruption.js';
 // No Docker socket or host CLI: workers SIGKILL themselves at an armed durable
 // cut point, and Compose restarts them. Every cut is checked through owner APIs.
 const selected=process.argv[2]||'all';
-if(!['all','1','2','4','7','10','11','16'].includes(selected))throw new Error('Supported: all, 1, 2, 4, 7, 10, 11, 16');
+if(!['all','1','2','4','5','7','10','11','16'].includes(selected))throw new Error('Supported: all, 1, 2, 4, 5, 7, 10, 11, 16');
 const seed=Number(process.env.SEED||20261205);let rng=seed>>>0;
 function random(){rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng;}
 const output:any[]=[];
@@ -46,17 +47,30 @@ async function uploads(){
  fixtures=roster.map((r:any)=>{const answers=Array.from({length:6},()=>['A','B','C','D',null][random()%5]);const bytes=scanImage(answers,selected==='16'&&r.candidate_id==='demo-9');return {sheetId:`exam-2026-${r.candidate_id}-${r.shift}`,candidateId:r.candidate_id,shift:r.shift,answers,bytes,sha256:createHash('sha256').update(bytes).digest('hex')};});
  const manifest=fixtures.map(({bytes,answers,...entry})=>entry);
  const session='hub-a-seed-'+seed;await request(assessment,'/uploads','local-internal',{sessionId:session,hub:'hub-a',manifest});
- const put=async(sessionId:string,f:any)=>{const r=await fetch(`${assessment}/uploads/${sessionId}/${f.sheetId}`,{method:'PUT',headers:{authorization:'Bearer local-internal','content-type':'application/octet-stream'},body:f.bytes});assert.equal(r.status,200,await r.text());};
+ const put=async(sessionId:string,f:any,bytes=f.bytes)=>fetch(`${assessment}/uploads/${sessionId}/${f.sheetId}`,{method:'PUT',headers:{authorization:'Bearer local-internal','content-type':'application/octet-stream'},body:bytes,signal:AbortSignal.timeout(10000)});
+ const putFull=async(sessionId:string,f:any)=>{const r=await put(sessionId,f);assert.equal(r.status,200,await r.text());};
  // Persist exactly half the batch, then lose the uploader's local progress.
- for(const f of fixtures.slice(0,6))await put(session,f);
+ for(const f of fixtures.slice(0,6))await putFull(session,f);
  const partial=await request(assessment,`/uploads/${session}`,'local-internal');assert.ok([0,6].includes(partial.missing.length),'Unexpected resumable prefix');
- for(const missing of partial.missing)await put(session,fixtures.find(f=>f.sheetId===missing.sheetId));
- const duplicate='hub-b-seed-'+seed;await request(assessment,'/uploads','local-internal',{sessionId:duplicate,hub:'hub-b',manifest});for(let repeat=0;repeat<2;repeat++)for(const f of fixtures)await put(duplicate,f);
+ let interruptedImage=null;
+ if(partial.missing.length){
+  const f=fixtures.find(f=>f.sheetId===partial.missing[0].sheetId);
+  const bytesSent=await interruptUpload(new URL(`${assessment}/uploads/${session}/${f.sheetId}`),'local-internal',f.bytes);
+  assert.deepEqual(await request(assessment,`/uploads/${session}`,'local-internal'),partial);
+  const short=await put(session,f,f.bytes.subarray(0,bytesSent));assert.equal(short.status,422,await short.text());
+  assert.deepEqual(await request(assessment,`/uploads/${session}`,'local-internal'),partial);
+  const state=await request(assessment,'/admin/state');
+  assert.ok(!state.sheets.some((s:any)=>s.id===f.sheetId),'Interrupted image created a sheet before a full retry');
+  interruptedImage={sheetId:f.sheetId,declaredBytes:f.bytes.length,bytesSent,shortBodyStatus:422};
+ }
+ for(const missing of partial.missing)await putFull(session,fixtures.find(f=>f.sheetId===missing.sheetId));
+ const duplicate='hub-b-seed-'+seed;await request(assessment,'/uploads','local-internal',{sessionId:duplicate,hub:'hub-b',manifest});for(let repeat=0;repeat<2;repeat++)for(const f of fixtures)await putFull(duplicate,f);
  // A different image for the same logical sheet is a durable conflict, not a replacement.
  const changed=[...fixtures[0].answers];changed[0]=changed[0]==='A'?'B':'A';const conflict=scanImage(changed);const conflictDigest=createHash('sha256').update(conflict).digest('hex');await request(assessment,'/uploads','local-internal',{sessionId:`conflict-${seed}`,hub:'hub-b',manifest:[{...manifest[0],sha256:conflictDigest}]});
  const cr=await fetch(`${assessment}/uploads/conflict-${seed}/${fixtures[0].sheetId}`,{method:'PUT',headers:{authorization:'Bearer local-internal','content-type':'application/octet-stream'},body:conflict});assert.equal(cr.status,409);
  const state=await until(()=>request(assessment,'/admin/state'),s=>s.sheets.length===12&&s.sheets.every((x:any)=>x.state==='ready'||(selected==='16'&&x.candidate_id==='demo-9'&&x.state==='quarantined')),'image ingestion');assert.equal(state.conflicts.length,1);assert.equal((await request(assessment,`/uploads/${session}`,'local-internal')).missing.length,0);
- return {sheets:state.sheets.length,resumed:6,duplicateBatches:2,conflicts:state.conflicts.length};
+ assert.equal((await request(assessment,`/uploads/${duplicate}`,'local-internal')).received,fixtures.length);
+ return {sheets:state.sheets.length,resumed:partial.missing.length,interruptedImage,duplicateBatches:2,conflicts:state.conflicts.length};
 }
 function reference(answers:(string|null)[],key:any[]){let q=0,w=0;for(let i=0;i<key.length;i++){if(key[i].dropped)q+=4;else if(answers[i]!==null){if(key[i].accepted.indexOf(answers[i])>=0)q+=4;else {q--;w++;}}}return {q,w};}
 async function scoring(){
@@ -84,6 +98,7 @@ if(['all','4'].includes(selected))await request(credentials,'/admin/faults','loc
 await step(1,pay);
 if(selected!=='1')await step(2,allocate);
 if(['all','4'].includes(selected))await step(4,cards);
+if(selected==='5')await step(5,(await import('./scenario5.js')).scenario5);
 if(['all','7','10','11','16'].includes(selected))await step(7,uploads);
 if(['all','10','11'].includes(selected))await step(10,scoring);
 if(['all','11'].includes(selected)){const jobs=await request(assessment,'/admin/jobs'),f=jobs.faults.find((f:any)=>f.kind==='score');assert.equal(f?.hits,1);assert.ok(jobs.jobs.find((j:any)=>j.id===f.last_job)?.attempts>=2);console.log(JSON.stringify({scenario:11,passed:true,crashedJob:f.last_job,seed}));}

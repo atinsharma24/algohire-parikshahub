@@ -9,8 +9,8 @@ export async function enqueue(c:PoolClient,kind:string,key:string,payload:unknow
  if(r.rowCount)await emit(c,'TaskReady',{kind,jobId:r.rows[0].id},traceId);
  return r.rows[0]?.id;
 }
-export async function claim(kind:string):Promise<Job|undefined>{
- return (await pool.query(`UPDATE jobs SET state='running',attempts=attempts+1,lease_token=$2,lease_until=now()+make_interval(secs=>$3) WHERE id=(SELECT id FROM jobs WHERE kind=$1 AND available_at<=now() AND (state='pending' OR (state='running' AND lease_until<now())) AND attempts<max_attempts ORDER BY priority,available_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`,[kind,randomUUID(),Number(process.env.LEASE_SECONDS||15)])).rows[0];
+export async function claim(kind:string,maxPriority?:number):Promise<Job|undefined>{
+ return (await pool.query(`UPDATE jobs SET state='running',attempts=attempts+1,lease_token=$2,lease_until=now()+make_interval(secs=>$3) WHERE id=(SELECT id FROM jobs WHERE kind=$1 AND ($4::integer IS NULL OR priority<=$4) AND available_at<=now() AND (state='pending' OR (state='running' AND lease_until<now())) AND attempts<max_attempts ORDER BY priority,available_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`,[kind,randomUUID(),Number(process.env.LEASE_SECONDS||15),maxPriority??null])).rows[0];
 }
 export async function complete(job:Job,effect:(c:PoolClient)=>Promise<void>){return transaction(async c=>{
  const valid=await c.query("SELECT id FROM jobs WHERE id=$1 AND lease_token=$2 AND state='running' AND lease_until>now() FOR UPDATE",[job.id,job.lease_token]);
@@ -27,8 +27,8 @@ export async function cut(job:Job,point:string){
  const r=await pool.query('UPDATE faults SET remaining=remaining-1,hits=hits+1,last_job=$3 WHERE kind=$1 AND point=$2 AND remaining>0 RETURNING kind',[job.kind,point,job.id]);
  if(r.rowCount){console.error(JSON.stringify({action:'fault.kill',point,jobId:job.id,traceId:job.trace_id}));process.kill(process.pid,'SIGKILL');}
 }
-export async function work(kind:string,handler:(job:Job)=>Promise<void>){while(true){
+export async function work(kind:string,handler:(job:Job)=>Promise<void>,maxPriority?:number){while(true){
  // A repeatedly killed job must become visible as dead rather than remain running forever.
- await transaction(async c=>{const r=await c.query("UPDATE jobs SET state='dead',last_error='lease expired at retry limit',lease_token=NULL,lease_until=NULL WHERE kind=$1 AND state='running' AND lease_until<now() AND attempts>=max_attempts RETURNING id",[kind]);for(const row of r.rows){await c.query('INSERT INTO alerts VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[randomUUID(),row.id,'lease expired at retry limit']);await emit(c,'JobDead',{jobId:row.id,kind},row.id);}});
- const job=await claim(kind);if(!job){await sleep(200);continue;}try{console.log(JSON.stringify({action:'job.claimed',kind,id:job.id,traceId:job.trace_id}));await handler(job);}catch(e){console.error(e);await fail(job,e);}
+ await transaction(async c=>{const r=await c.query("UPDATE jobs SET state='dead',last_error='lease expired at retry limit',lease_token=NULL,lease_until=NULL WHERE kind=$1 AND ($2::integer IS NULL OR priority<=$2) AND state='running' AND lease_until<now() AND attempts>=max_attempts RETURNING id",[kind,maxPriority??null]);for(const row of r.rows){await c.query('INSERT INTO alerts VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[randomUUID(),row.id,'lease expired at retry limit']);await emit(c,'JobDead',{jobId:row.id,kind},row.id);}});
+ const job=await claim(kind,maxPriority);if(!job){await sleep(200);continue;}try{console.log(JSON.stringify({action:'job.claimed',kind,id:job.id,traceId:job.trace_id}));await handler(job);}catch(e){console.error(e);await fail(job,e);}
 }}

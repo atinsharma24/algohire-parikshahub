@@ -80,8 +80,20 @@ services:
     command: sh -c 'npm run migrate && npm start'
   card-worker:
     <<: *credentials
-    environment: {<<: *credential-env, MODE: cards}
+    environment: {<<: *credential-env, MODE: cards, PUBLIC_QR_URL: "${PUBLIC_QR_URL:-http://localhost:3005}"}
     command: sh -c 'npm run migrate && npm start'
+  card-worker-urgent:
+    <<: *credentials
+    environment: {<<: *credential-env, MODE: cards-urgent, PUBLIC_QR_URL: "${PUBLIC_QR_URL:-http://localhost:3005}"}
+    command: sh -c 'npm run migrate && npm start'
+  credentials-qr:
+    <<: *credentials
+    environment: {<<: *credential-env, MODE: qr-api, PORT: 3005}
+    depends_on:
+      postgres: {condition: service_healthy}
+    command: sh -c 'npm run migrate && npm start'
+    ports: ["127.0.0.1:3005:3005"]
+    healthcheck: {test: [CMD, node, -e, "fetch('http://localhost:3005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 3s, timeout: 3s, retries: 40}
   assessment:
     <<: *assessment
     command: sh -c 'npm run migrate && npm start'
@@ -160,7 +172,7 @@ services:
     profiles: [tools]
     restart: "no"
     command: npm test
-    environment: {<<: *admission-env, CREDENTIALS_URL: "http://credentials:3002", ASSESSMENT_URL: "http://assessment:3003", SERVING_URL: "http://serving:3004", SERVING_DATABASE_URL: "postgres://serving:local-serving@postgres:5432/serving", ASSESSMENT_DATABASE_URL: "postgres://assessment:local-assessment@postgres:5432/assessment"}
+    environment: {<<: *admission-env, CREDENTIALS_URL: "http://credentials:3002", QR_URL: "http://credentials-qr:3005", ASSESSMENT_URL: "http://assessment:3003", SERVING_URL: "http://serving:3004", SERVING_DATABASE_URL: "postgres://serving:local-serving@postgres:5432/serving", ASSESSMENT_DATABASE_URL: "postgres://assessment:local-assessment@postgres:5432/assessment"}
 volumes:
   pg:
   rabbit:

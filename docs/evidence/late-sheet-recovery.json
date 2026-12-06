@@ -1,0 +1,135 @@
+{
+  "branch": "feature/late-sheet-recovery",
+  "baseCommit": "2163c7c18522ebb51bcf19b7036f7333925670e6",
+  "recordedAt": "2026-12-06T16:13:23+05:30",
+  "scope": "Approved Packet E S1–S4",
+  "historicalGate": {
+    "minimumFreshDockerCommit": "0defe1d",
+    "status": "reported by supervisor",
+    "appliesToThisDiff": false
+  },
+  "node": "v26.13.0",
+  "checks": [
+    {
+      "command": "npm run check",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "exitCode": 0
+    },
+    {
+      "command": "node --import tsx --test tests/allocation-plan.test.ts tests/allocation-policy.test.ts tests/domain.test.ts tests/results.test.ts tests/scoring.test.ts",
+      "exitCode": 0,
+      "passed": 18,
+      "failed": 0
+    },
+    {
+      "command": "node --import tsx --test tests/*.test.ts",
+      "exitCode": 1,
+      "passed": 18,
+      "failed": 3,
+      "blockedTests": [
+        "gateway HTTP listener",
+        "S3 loopback listener",
+        "S3 minio-vhost fixture listener"
+      ],
+      "error": "listen EPERM: operation not permitted 127.0.0.1",
+      "sameFailureOnBaseline": true
+    },
+    {
+      "command": "PATH=/opt/homebrew/opt/postgresql@16/bin:$PATH node --import tsx scripts/native-verify.ts",
+      "exitCode": 1,
+      "startedTests": 0,
+      "error": "listen EPERM: operation not permitted 127.0.0.1",
+      "scope": "Initial port allocation before databases, HTTP or object storage start"
+    },
+    {
+      "check": "In-process board9 scoring arithmetic",
+      "exitCode": 0,
+      "comparedEachUsingReportVectors": [
+        "9 quarter-marks",
+        "9 wrong counts",
+        "9 rounded normalised marks"
+      ],
+      "scope": "Direct scoring functions only"
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    }
+  ],
+  "nativeCases": [
+    {
+      "file": "tests/integration/late-sheet-recovery.test.ts",
+      "status": "typechecked, blocked at native startup",
+      "fixture": "board9 150-question sheets",
+      "assertions": [
+        "Unchanged expected manifest",
+        "Seven completed missing waits with a five-attempt budget",
+        "Stale lease cannot defer replacement claim",
+        "Concurrent cross-session late retry",
+        "Ingest-pending wait preserves failure count",
+        "Nine exact scores and matching arithmetic",
+        "Durable wrong roster, shift and identity rejection"
+      ]
+    },
+    {
+      "file": "tests/integration/sheet-upload-interruption.test.ts",
+      "status": "typechecked, blocked at native startup",
+      "fixture": "board9 150-question sheets",
+      "assertions": [
+        "Server observes half an image before abort",
+        "No sheet, receipt or ingest effect",
+        "Complete short body rejected with 422",
+        "Whole-image retry and duplicate hub receipts",
+        "First digest preserved against changed bytes"
+      ]
+    },
+    {
+      "file": "tests/integration/corrupt-sheet-isolation.test.ts",
+      "status": "typechecked, blocked at native startup",
+      "fixture": "poison16, 12 synthetic sheets",
+      "assertions": [
+        "Malformed scan quarantined first",
+        "Eleven other sheets score",
+        "Correlated alerts, exhausted corrupt score job and visibly blocked workflow",
+        "No normalisation or publication"
+      ]
+    },
+    {
+      "file": "tests/integration/sheet-upload-invariant.test.ts",
+      "status": "typechecked, blocked at native startup",
+      "fixture": "Six board9 sheets",
+      "seeds": [
+        20261205,
+        20261206,
+        20261207,
+        20261208
+      ],
+      "actionsPerSeed": 40,
+      "assertions": [
+        "Per-action first digest, ingest and capture uniqueness",
+        "Conflict and receipt sets",
+        "Unique matching key and digest per score",
+        "Exact final manifest and scores"
+      ]
+    }
+  ],
+  "limitations": [
+    "The integration fixture seeds the assessment roster and its identity manifest directly. HTTP, PostgreSQL, object storage and worker handlers are real when executed. Broker delivery and cross-owner flows require a platform run.",
+    "Integration tests expedite scheduled retries by moving only the fixture jobs’ due time. Expired claims are modeled explicitly. They do not measure wall-clock wait duration or run worker processes.",
+    "Runtime checks for the changed branch and scenarios 7, 10, 11 and 16 require a permitted fresh platform run. Scenario 12 is a separate supervisor gate. Scenario 15 remains unimplemented."
+  ],
+  "sourceSha256": {
+    "src/assessment.ts": "083b7d71462f26c374518aa00be72e0a4279147d7a0b1227cda5b45ab5fbc5d2",
+    "scripts/scenario.ts": "fd083bb49922125660ecdbe74e079d9bfac0ca60ab1d2b7a68ec0cafd22f7e5d",
+    "scripts/native-verify.ts": "f4d58738a5a054bce3db0a884fcabf8dcf7f62714bcfd5353cfd35e0f1c1bb46",
+    "scripts/upload-interruption.ts": "3506dff4a15fd657ea1209e3ed7cd8851f0ca040c80ebe085e114582991101a1",
+    "tests/fixtures/assessment.ts": "b0ace3b36ec07b045a1f06057ce75bf1e2d3a923719b888ed47db7d2b718a56f",
+    "tests/integration/late-sheet-recovery.test.ts": "06c778da15a9c84ec6cf9dc758a0de02c445ef937c3bbb70e137988484f031de",
+    "tests/integration/sheet-upload-interruption.test.ts": "36a0ea09deec26b0ab2f246379597f1cbca9ebe2dad784aab6c624e7280cb85e",
+    "tests/integration/corrupt-sheet-isolation.test.ts": "cf2e1505903b6db3c6e01f400343768eb1017f02e44469780260bfcfe72b8e39",
+    "tests/integration/sheet-upload-invariant.test.ts": "8c81562fd3ec19577c7a3e8738e6723dd9924019a74bebe8a33b8521fa94efc7"
+  }
+}
