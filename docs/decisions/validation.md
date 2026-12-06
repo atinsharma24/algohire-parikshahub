@@ -68,7 +68,7 @@ On 6 December, the portless host regression and separate card benchmark both exi
 | [Host card benchmark](../evidence/card-load-host-verified.json), `e50cd50`, `ph-card-load-final-1843` | Exit 0, 425,966 successes and zero errors over five authenticated status stages and five PDF stages. Timed downloads matched the expected candidate PDF digests | 12 warm synthetic candidates on one shared local host. Cache hits were unmeasured |
 | UI-only follow-up, `da75601` | Typecheck, build and 21/21 focused tests passed. Atin reported live desktop Chrome passes for candidate switching, QR clearing, navigation, pending state and admin overview. The favicon 404 was cosmetic | Later full host regression and isolated native verification passed; populated and mutating browser flows remain unverified |
 
-Scenarios 3 (cancellation) and 9 (objections/refunds) and Outstanding tier work remain outside the implemented scope. Production capacity for 900,000 candidates remains unverified. The walkthrough video is pending. Deployment is waived, and making the submission repository public requires Atin’s explicit consent.
+Scenarios 3 (cancellation) and 9 (objections/refunds) and Outstanding tier work remain outside the implemented scope. Production capacity for 900,000 candidates remains unverified. The walkthrough has been recorded (2 min 44.5 sec). Deployment is waived. The public repository and Drive viewer link require final handoff verification.
 
 ### Host load results
 
@@ -89,3 +89,7 @@ Totals were 421,701 successful result requests across six stages and 425,966 suc
 
 - [Full host regression on `da75601`](../evidence/latest-host-verified.json): exit 0, 54 unit tests, 24 integration tests and four isolated skips, build, baseline scenarios 1/2/4/7/10/11 and scenario 12 (seven Assessment processes stopped, 24 result assertions). Six stages: 409,333 successful result requests, zero errors; peak 9,343/s at concurrency 25. Native isolated suites passed 18 and 2 tests; this overlaps with the Docker tests and is not a unique-test total.
 - [UI polish `f85f3fd`](../evidence/frontend-polish.json): 22 focused tests, typecheck and build passed. Browser QA on the preceding source covered desktop/mobile, keyboard, offline recovery, authorization and empty/invalid staff states. Populated/mutating flows and polish browser recheck remain unverified.
+
+## Frozen submission evidence (`c94f6c5`)
+
+Final host regression exit 0: 55 unit, 25 integration, 5 isolated skips. Separate native verification exit 0: 20 + 2 passes with no skips. Baseline scenarios 1/2/4/7/10/11 and Scenario 12 passed; 24 publication assertions held with seven Assessment processes stopped. Six result stages returned 473,732 successful requests with zero errors; peak 9,677/s. The populated demo also passed Scenario 13 (12 eventual confirmations, 10 at cutoff, zero same-channel duplicates). The recorded Scenario 4 passed on the same source: actual `fault.kill` after PDF upload, two attempts, 12 cards. The interactive helper cleanup exited nonzero; no clean helper-exit claim. [Structured evidence](../evidence/frozen-release-verified.json). All measurements are local scaled fixtures.

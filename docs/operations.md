@@ -49,3 +49,7 @@ This assumes one SMS attempt per candidate and an illustrative 3.3% fallback vol
 
 
 Pure planner measurement (not end-to-end): the recorded 10,000-candidate feasible fixture completed in 18.518 ms, approximately 540,016 candidates/s, with reported heap use 17,677,240 bytes. See `docs/evidence/allocation-benchmark.json`. It is one friendly fixture on this host, not a 900k benchmark or a result-day capacity estimate.
+
+## Final frozen-source measurement
+
+The final `c94f6c5` host regression passed, including the 24 result assertions with seven Assessment processes stopped. The six 10-second closed-loop stages on 12 warm synthetic candidates produced 473,732 successful result requests, zero errors and peak 9,677 successful requests/s. The older card benchmark remains a warm ready-card measurement on `e50cd50`, not a test of concurrent bulk generation. [Final measured evidence](evidence/frozen-release-verified.json). No production capacity or SLA is claimed.

@@ -2,9 +2,9 @@
 
 ParikshaHub is a local, scaled-down exam processing platform. Admissions, credentials, assessment and result serving have separate PostgreSQL roles. Independently scalable workers run allocation, PDF generation, ingestion, scoring, normalization, publication and result projection. PostgreSQL stores durable jobs and RabbitMQ carries owner events through outbox/inbox transactions.
 
-The employer waived live deployment. The demo runs locally with zero purchased infrastructure or API spend. The submission repository remains private pending Atin’s explicit consent to make it public. The walkthrough video is pending.
+The employer waived live deployment. The demo runs locally with zero purchased infrastructure or API spend. The walkthrough was recorded from the local run (2 min 44.5 sec). Live deployment: **Not deployed (waived)**. **Walkthrough:** [ParikshaHub engineering walkthrough (2:44.5)](https://drive.google.com/file/d/1UDdihINa0A6LtPUBRLJ0c7IaaBOXEX6f/view).
 
-**Release status, 6 December 2026.** Host evidence across checkpoints covers **5/5 Minimum** scenarios (1, 2, 4, 7, 10) and **5/7 additional Strong** scenarios (5, 11, 12, 13, 16). The portless regression passed on `da75601`, including the timed result outage gate. The UI polish on `f85f3fd` passed typecheck, build and 22 focused tests. [Latest host evidence](docs/evidence/latest-host-verified.json) · [UI evidence](docs/evidence/frontend-polish.json) [Validation ledger](docs/decisions/validation.md)
+**Release status, 6 December 2026.** Host evidence across checkpoints covers **5/5 Minimum** scenarios (1, 2, 4, 7, 10) and **5/7 additional Strong** scenarios (5, 11, 12, 13, 16). The frozen source `c94f6c5` passed the final host regression and separate native suites: 55 unit, 25 integration (5 isolated skips), 22 native passes, 24 outage-publication assertions, and 473,732 verified result requests with zero errors. [Frozen release evidence](docs/evidence/frozen-release-verified.json) · [Historical host evidence](docs/evidence/latest-host-verified.json) · [Validation ledger](docs/decisions/validation.md).
 
 ## One-command start
 
@@ -47,7 +47,7 @@ COMPOSE_PROJECT_NAME=ph-case-16 docker compose run --rm tools npm run scenario -
 
 Only run one namespace with these loopback ports active at a time; `docker compose stop` preserves its volumes. Scenario 16 injects one corrupt required image, proves 11 other sheets score and proves the result barrier stays closed. Fault controls are local admin endpoints. Workers consume a durable switch and SIGKILL themselves after object upload or score computation; Compose restarts them and the runner verifies the same job was reclaimed with a new lease. No Docker socket is mounted into any application container.
 
-Ordinary tests use only invented data. The answer-key immutability fixture rolls back and checks visibility from a second connection. Runtime integration tests retain uniquely named jobs, poison alerts, outbox events and an S3 object, so use an isolated namespace. For a new interruption demonstration or a different seed, use a fresh namespace. [Test isolation](docs/decisions/0011-testing-clock.md)
+Five integration cases are intentionally isolated from the ordinary Docker suite. Run `node --import tsx scripts/native-verify.ts` on a host with PostgreSQL binaries, Node dependencies and permitted local listeners for the separate native suites. The recorded final run passed 20 + 2 tests; these overlap with other suites. Ordinary tests use only invented data. The answer-key immutability fixture rolls back and checks visibility from a second connection. Runtime integration tests retain uniquely named jobs, poison alerts, outbox events and an S3 object, so use an isolated namespace. For a new interruption demonstration or a different seed, use a fresh namespace. [Test isolation](docs/decisions/0011-testing-clock.md)
 
 After Minimum verification, the supervisor can run the fresh-project scenario 12 driver. It runs the baseline suite, prepares the timed release, stops assessment processes, compares every result with its expected response, and benchmarks authenticated `/result` requests while assessment is down.
 
@@ -58,6 +58,10 @@ After Minimum verification, the supervisor can run the fresh-project scenario 12
 The driver uses a private Compose network and publishes no host ports. It stops its project on exit and retains its volumes and evidence. Use a new project name for each run. [Publication and host verification](docs/publication.md)
 
 Run `./scripts/verify-notices.sh` in its own fresh project for scenario 13. It runs the baseline, prepares scenario 12, and immediately verifies notifications. Both drivers retain the Git SHA, worktree status and logs under `docs/evidence/serving-host/`. That directory stays local; the sanitized summaries are under `docs/evidence/`. [Notification verification](docs/notifications.md)
+
+### Result lookup benchmark
+
+After staging and releasing a complete result fixture, run `docker compose run --rm -e LOAD_SECONDS=10 -e CONCURRENCY=1,10,25,50,100,200 tools npm run load`. The recommended `verify-serving.sh` driver prepares the fixture and proves Assessment is stopped before measuring. Results are scaled local observations, not production capacity.
 
 ### Authenticated admit-card benchmark
 

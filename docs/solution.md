@@ -116,3 +116,7 @@ Host runs use 12 synthetic candidates. Across checkpoints, they cover **5/5 Mini
 AI assisted architecture research, code, tests and documentation. Candidate must independently understand and explain every submitted line. Read-only policy reviews informed the ADR roadmap. The current validation ledger records runtime evidence and open gates, including the `da75601` UI follow-up. Department signature verification and production notification channels remain future work. The walkthrough video is pending, deployment is waived, and the repository remains private pending Atin’s explicit consent. [Local cost and illustrative production estimate](operations.md#cost-model)
 
 The UI's candidate/staff role switch is for navigation only; the owner APIs enforce the synthetic tokens. Candidates pay, upload a photo, and read their card, QR validity and results. Staff read owner state and delivery reports, and the hub token uploads and resumes sheets. See the [README](../README.md#one-command-start).
+
+## Final submission verification
+
+The frozen source `c94f6c5` passed the final host and native gates. Historical scenario 5 and 16 evidence remains source-labelled; the populated final fixture re-ran Scenario 13. The video shows actual Scenario 4 worker failure and recovery (two attempts, 12 cards); the helper cleanup exit was nonzero. [Final structured evidence](evidence/frozen-release-verified.json).
