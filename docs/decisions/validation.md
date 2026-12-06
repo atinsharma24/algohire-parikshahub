@@ -1,6 +1,6 @@
 # Validation ledger and integration limits
 
-Each result applies to the source and environment in its evidence record. Scenario 12 in the integrated source awaits a fresh host run.
+Each result applies to the source and environment in its evidence record. The notification-integrated revision awaits fresh host runs for the scenario 12 outage and scenario 13.
 
 | Evidence | Actual result | Limits |
 |---|---|---|
@@ -37,8 +37,19 @@ Runtime tests still create unique committed job, outbox, poison-alert and S3 fix
 
 No contended scale or 900k activation measurement exists. Latest-first sorting and occupant BFS may be expensive; allocation holds source SHARE locks and writes outbox events individually in one large transaction without heartbeat. Payment lock time, host failure, delivery throughput and large-cohort memory are unmeasured. One frozen cohort and explicit slot capacity only; no shift balancing, incremental activation or cancellation.
 
-No public result-load measurement, notification delivery or full Strong/Outstanding claim. The notification review attempt produced no validated findings; roadmap receipt/fallback design has no execution evidence. No private source material, raw agent report or personal data is included in this ledger.
+The result-load measurements use a small local cohort. Notification delivery uses only synthetic contacts and local simulators. Full Strong/Outstanding coverage remains outside the verified scope.
 
 ## Handoff
 
 Serving was applied from the verified historical manifest. All 14 pre-existing migrations, the allocation/scoring source, immutability rollback fix and prior evidence were checked byte-for-byte. Only the combined-source report contains current verification. Joint rank, comparator versioning and zero-SD anomaly reporting are deferred until serving runtime verification is green. The remaining implementation gates stay with the supervisor.
+
+
+## Host evidence and notification integration, 6 December
+
+The [timed-serving evidence](../evidence/serving-host-verified.json) records a passing scenario 12 and zero-error load with assessment stopped on `2163c7c`. The [Strong scenario gates](../evidence/strong-scenario-gates.json) record the earlier live urgent reissue and corrupt-sheet isolation. A later Strong host regression repeated the outage and load checks, with 15 integration passes and 4 skips. That later log omitted the Git SHA.
+
+The notification-branch host run passed 27 unit tests, all six PostgreSQL notification checks and baseline scenarios 1, 2, 4, 7, 10 and 11. Its project name failed scenario 12 preparation before scenario 13 ran. The integrated driver validates the `ph-serving-` prefix and runs `all`, `12 prepare` and `13` in one fresh project. The scenario 12 outage driver uses a separate project and includes the PostgreSQL notification suite. [Historical notification evidence](../evidence/notification-local-verification.json) · [Host commands](../notifications.md)
+
+In the release worktree, typecheck, web build, static config checks and 26 socket-free unit tests passed, including the six notification tests. Three existing HTTP and S3 tests hit loopback `EPERM`, and the native PostgreSQL harness hit shared-memory `EPERM` during `initdb`. Fresh integrated broker, HTTP and outage evidence remains pending.
+
+The corrective notification patch passed typecheck and nine notification unit tests, including the 900,000-recipient contract, the throttle race and dispatch after a claim error. Shell stubs confirmed phase ordering, SHA capture and propagation of a scenario failure even when cleanup fails. The current PostgreSQL run stopped at `initdb` because the sandbox denied shared memory, and the approval request failed. The new large-release and retry-budget SQL checks await execution. Scenario 13 remains unproven.

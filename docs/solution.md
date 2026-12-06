@@ -4,7 +4,7 @@ Implementation authorized 5 December 2026. Feature-freeze target: 6 December 20:
 
 ## Requirements and scope
 
-The minimum path is payments → allocation → event-driven cards, then resumable scans → immutable keys → rescoring → normalization. Admissions, credentials, assessment and serving each have a PostgreSQL role and database. Worker kinds scale independently within their owner. React/Vite, Express/TypeScript, Drizzle, Redis, RabbitMQ and a private local S3 interface are retained.
+The minimum path is payments → allocation → event-driven cards, then resumable scans → immutable keys → rescoring → normalization. Admissions, Credentials, Assessment, Serving and Delivery each have a PostgreSQL role and database. Worker kinds scale independently within their owner. React/Vite, Express/TypeScript, Drizzle, Redis, RabbitMQ and a private local S3 interface are retained.
 
 | Requirement | Enforcement |
 |---|---|
@@ -51,13 +51,19 @@ flowchart LR
  SI --> SD
  SD --> PJ[Projection worker]
  PJ --> S3
+ SD --> NS[Notice release worker / serving outbox]
+ NS --> B
+ B --> D[Delivery inbox and worker]
+ D --> DD[(Delivery DB)]
+ D --> N[SMS / WhatsApp simulator]
+ N -->|Receipts| D
  CW --> S3[Private local S3 filesystem store]
  IW --> S3
  C --> R[Disposable Redis artifact cache]
  A --> G[Gateway simulator / durable callbacks]
 ```
 
-Each process uses owner-local SQL. One shared image has explicit owner and worker modes. Assessment builds a private, content-addressed snapshot and publishes its digest through the outbox. Serving validates and imports the full snapshot before the release minute. Candidate reads use only the serving database and its clock. Notification delivery remains roadmap work. [Timed serving decision](decisions/0010-publication-extension.md)
+Each process uses owner-local SQL. One shared image has explicit owner and worker modes. Assessment builds a private, content-addressed snapshot and publishes its digest through the outbox. Serving validates and imports the full snapshot before the release minute. Candidate reads use only the serving database and its clock. After release, the Serving outbox feeds Delivery, which owns SMS attempts, receipts and WhatsApp fallback. [Timed serving decision](decisions/0010-publication-extension.md) · [Notification design](notifications.md)
 
 ## Decisions
 
@@ -69,7 +75,7 @@ See the [validation ledger](decisions/validation.md) for exact historical and cu
 
 ## Scenario status
 
-Historical host evidence at `7a614c5` covers 12 synthetic candidates. The historical scenario 2 rerun had no verification job. The integrated runner requires the new verification job and matching hashes, with earlier native evidence for allocation v2. Current typecheck, web build and 18 socket-free tests passed. The sandbox rejected the loopback listeners needed by the remaining unit tests and native harness. [Evidence ledger](decisions/validation.md)
+Historical host evidence covers 12 synthetic candidates. Later runs verified allocation v2, photo reissue, timed serving during an assessment outage and corrupt-sheet isolation. The release candidate still needs combined host verification. [Evidence ledger](decisions/validation.md)
 
 | Scenario | State |
 |---|---|
@@ -77,18 +83,18 @@ Historical host evidence at `7a614c5` covers 12 synthetic candidates. The histor
 | 2 deterministic compatible allocation | Native SQL/HTTP/verification-worker pass and tamper-failure proof; 2,000 v1 equivalence fixtures plus exhaustive oracles; full Docker/broker/900k runner pending |
 | 3 centre cancellation | Not implemented |
 | 4 card worker killed after upload | Historical host baseline PASS with synchronized SIGKILL/lease recovery |
-| 5 photo update urgency | Credentials reissue, administrator recovery of exhausted generations, immediate QR revocation and reserved worker implemented. Recovery host verification pending |
+| 5 photo update urgency | Earlier host run passed urgent reissue and immediate QR revocation. Administrator recovery passed the isolated native suite |
 | 6 concurrent card release | Basic status/download and byte cache; load unverified |
 | 7 interrupted/resumed duplicate batches | Historical host baseline PASS at whole-image receipt boundaries; late-sheet freeze limit remains |
 | 8 human review | Quarantine/required-sheet barrier only; review UI/resolution absent |
 | 9 objections/refunds | Not implemented |
 | 10 revised key, drops, normalization | Historical host baseline PASS with independent arithmetic oracle; same-key correction absent |
 | 11 scoring crash | Historical host baseline PASS with compute-before-commit SIGKILL |
-| 12 timed independent result serving | Integrated source and fresh-project driver. Earlier host preparation failed with HTTP 409 after answer-key fixture pollution. Combined host release, scoring-down and load proof pending |
-| 13 notifications | Not implemented; no vendor/contact sends |
+| 12 timed independent result serving | Earlier fresh-project host run passed timed release, assessment shutdown and zero-error load. Integrated revision rerun pending |
+| 13 notifications | Six PostgreSQL core checks passed on the notification branch. Integrated end-to-end scenario pending |
 | 14 corrections/department changes | Not implemented |
 | 15 offline attendance | Not implemented; demo roster assumes attendance |
-| 16 corrupt-sheet isolation | Implemented quarantine/alert/barrier runner; live pending |
+| 16 corrupt-sheet isolation | Earlier host run passed quarantine, alerts, scoring the other 11 sheets and the publication barrier |
 | 17 mixed event versions | Unsupported versions parked; side-by-side compatibility not implemented |
 | 18 merit rebuild | Immutable inputs retained; rebuild interface not implemented |
 
@@ -99,12 +105,12 @@ Historical host evidence at `7a614c5` covers 12 synthetic candidates. The histor
 3. One seat: activated frozen cohort only; no claim for unpaid/unallocated applicants.
 4. One accepted sheet and one versioned score: logical identity/hash + immutable score keys.
 5. Mark lineage: retained digest/key/scorer/normalization graph; human answer revisions absent.
-6. Complete scoring gates scheduling, and all rows stage in one serving transaction. The serving clock determines eligibility in one query. Fresh-project host verification is pending.
+6. Complete scoring gates scheduling, and all rows stage in one serving transaction. The serving clock determines eligibility in one query. Earlier fresh-project proof covers 12 candidates.
 7. Scheduled and projected revisions are immutable. The serving path accepts consecutive revisions of the same cohort with a newer key and later minute. Same-key normalization corrections and department updates remain roadmap work.
 8. Credentials serves the current online QR pointer and immediately revokes obsolete cards at photo acceptance. Cancellation remains pending implementation.
-9. Notification invariant not implemented.
+9. The delivery ledger enforces one operation per candidate, revision and channel. Positive receipts establish reach, and reports retain unreached candidates. Production-scale reach remains unmeasured.
 10. Synthetic candidate tokens scope card and result reads. Private S3 signed-roundtrip and unsigned, forged and wrong-secret rejection tests have historical passing evidence. Production identity and all-role privacy remain beyond the current implementation.
 
 ## AI use and limitations
 
-AI assisted architecture research, code, tests and documentation. Candidate must independently understand and explain every submitted line. Read-only policy reviews informed the ADR roadmap. The current validation ledger records runtime evidence and open gates. SMS, WhatsApp and department simulators remain future work. The fresh host driver collects result load measurements when it runs. The walkthrough video remains pending, and the employer waived public deployment.
+AI assisted architecture research, code, tests and documentation. Candidate must independently understand and explain every submitted line. Read-only policy reviews informed the ADR roadmap. The current validation ledger records runtime evidence and open gates. Department signature verification and production notification channels remain future work. The walkthrough video remains pending, and the employer waived public deployment.

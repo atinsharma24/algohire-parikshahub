@@ -1,3 +1,4 @@
+if(process.argv[2]==='13'){process.argv.splice(2,1);await import('./scenario13.js');process.exit(0);}
 // Scenario 12 has two host-coordinated phases so outage evidence is real.
 if(process.argv[2]==='12'){process.argv.splice(2,1);await import('./scenario12.js');process.exit(0);}
 import assert from 'node:assert/strict';

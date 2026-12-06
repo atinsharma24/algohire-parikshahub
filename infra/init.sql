@@ -20,3 +20,9 @@ CREATE ROLE serving LOGIN PASSWORD 'local-serving';
 CREATE DATABASE serving OWNER serving;
 REVOKE CONNECT ON DATABASE serving FROM PUBLIC;
 GRANT CONNECT ON DATABASE serving TO serving;
+
+-- Isolated local notification owner.
+CREATE ROLE delivery LOGIN PASSWORD 'local-delivery';
+CREATE DATABASE delivery OWNER delivery;
+REVOKE CONNECT ON DATABASE delivery FROM PUBLIC;
+GRANT CONNECT ON DATABASE delivery TO delivery;

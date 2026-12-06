@@ -1,0 +1,85 @@
+{
+  "recordedAt": "2026-12-06T17:06:26+05:30",
+  "branch": "feature/notification-delivery",
+  "base": "2163c7c18522ebb51bcf19b7036f7333925670e6",
+  "scope": "Local synthetic SMS-first receipt fallback, uncommitted supervisor review diff",
+  "scenario13Status": "host-proof-pending",
+  "checks": [
+    {
+      "command": "npm run check",
+      "status": "passed"
+    },
+    {
+      "command": "npm run build",
+      "status": "passed"
+    },
+    {
+      "command": "node --import tsx --test tests/notices.test.ts",
+      "status": "passed",
+      "pass": 6
+    },
+    {
+      "command": "node --import tsx --test tests/*.test.ts",
+      "status": "blocked-partial",
+      "pass": 24,
+      "fail": 3,
+      "reason": "Existing gateway and two S3 tests fail at listen EPERM 127.0.0.1"
+    },
+    {
+      "command": "node --import tsx --test tests/integration/notices.test.ts",
+      "status": "skipped",
+      "skip": 1,
+      "reason": "NOTICE_TEST_DATABASE_URL absent"
+    },
+    {
+      "command": "PG_BIN=/opt/homebrew/opt/postgresql@16/bin node --import tsx scripts/verify-notices-native.ts",
+      "status": "blocked",
+      "reason": "initdb shmget shared memory Operation not permitted"
+    },
+    {
+      "command": "Ruby YAML.load_file compose.yaml and owner inheritance assertions",
+      "status": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed"
+    }
+  ],
+  "authoredHostTests": [
+    "Committed visible release sweep and restartable pages",
+    "Canonical manifest conflict and business duplicate convergence",
+    "Two concurrent claimers",
+    "Receipt before submit response",
+    "Stable provider retry after acceptance",
+    "Receipt timeout fallback and late unsent fallback cancellation",
+    "Duplicate and conflicting receipt UUIDs",
+    "Cutoff confirmation accounting and late evidence",
+    "200 SMS admissions under rolling 100/s cap with exact four drops",
+    "Consent withdrawal and no eligible fallback",
+    "Real 15-second operational lease reclaim and stale completion fencing",
+    "Twelve-candidate HTTP/broker runner with actual acceptance SIGKILL"
+  ],
+  "pending": [
+    "All PostgreSQL execution",
+    "Live HTTP and broker scenario13",
+    "Provider process restart and callback acknowledgement loss fault proof",
+    "9000-recipient pipeline profile",
+    "900000-recipient capacity and deadline proof"
+  ],
+  "assumptions": {
+    "examNamespace": "exam-2026",
+    "smsPerSecond": 100,
+    "whatsappPerSecond": 500,
+    "receiptTimeoutBusinessSeconds": 60,
+    "whatsappReceiptDelayBusinessSeconds": 30,
+    "operationalLeaseRealSeconds": 15,
+    "providerKeyRetention": "indefinite in simulator",
+    "positiveSmsReceipts": "simulator assumption"
+  },
+  "adaptiveParallelOverflow": "deferred until core host proof",
+  "externalProviderCalls": 0,
+  "spend": 0,
+  "containersRun": 0,
+  "otherWorktreeWrites": 0,
+  "gitPushes": 0
+}

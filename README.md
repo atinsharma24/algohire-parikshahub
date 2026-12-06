@@ -12,7 +12,7 @@ With a container runtime and Compose installed:
 docker compose up --build -d --wait
 ```
 
-This starts the local project containers, applies additive checksummed migrations, seeds 12 invented candidates and 18 seat slots across three shifts, and starts the Vite UI at http://localhost:5173. Admissions, credentials, assessment and serving listen on loopback ports 3001–3004, respectively. The standalone Credentials QR API listens on loopback port 3005. Infrastructure has no public host ports. The `minio` Compose service runs a private, disk-backed S3rver subset.
+This starts the local project containers, applies additive checksummed migrations, seeds 12 invented candidates and 18 seat slots across three shifts, and starts the Vite UI at http://localhost:5173. Admissions, credentials, assessment and serving listen on loopback ports 3001–3004, respectively. The standalone Credentials QR API uses loopback port 3005, Delivery uses 3006, and the synthetic notice simulator uses 3011. Infrastructure has no public host ports. The `minio` Compose service runs a private, disk-backed S3rver subset.
 
 Demo candidate tokens are `demo-token-1` through `demo-token-12`. Use `local-admin` for staff APIs and `local-internal` for the hub and gateway callback. The UI supports candidate payment and card checks. Timed results and candidate revision history are available through the serving API.
 
@@ -50,6 +50,8 @@ After Minimum verification, the supervisor can run the fresh-project scenario 12
 
 The driver uses a private Compose network and publishes no host ports. It stops its project on exit and retains its volumes and evidence. Use a new project name for each run. [Publication and host verification](docs/publication.md)
 
+Run `./scripts/verify-notices.sh` in its own fresh project for scenario 13. It runs the baseline, prepares scenario 12, and immediately verifies notifications. Both drivers retain the Git SHA, worktree status and logs under `docs/evidence/serving-host/`. [Notification verification](docs/notifications.md)
+
 ## Worker scaling and inspection
 
 ```sh
@@ -74,4 +76,4 @@ docker compose start score-worker
 - [Current checkpoint](CHECKPOINT.md)
 - [Supervisor integration gates](docs/decisions/validation.md#remaining-gates-and-operational-limits)
 
-Walkthrough video is pending. The earlier host attempt failed before publication with HTTP 409 after answer-key test pollution. The integrated source and fresh driver await a host run. Scenario 12 and result-load evidence remain pending. [Validation ledger](docs/decisions/validation.md)
+Walkthrough video is pending. Earlier host runs verified scenario 12 and result load with assessment stopped. The notification-integrated revision awaits both a fresh outage run and its first end-to-end scenario 13 run. [Validation ledger](docs/decisions/validation.md)

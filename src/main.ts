@@ -10,6 +10,9 @@ import {relay,consume} from './broker.js';
 import {gatewayServer} from './gateway.js';
 import {publication,publicationJob} from './publication.js';
 import {serving,projectionJob} from './serving.js';
+import {deliveryApi,deliveryWorker} from './notices.js';
+import {noticeReleaseWorker} from './notice-release.js';
+import {noticeSimulatorApp,noticeSimulatorWorker} from './notice-simulator.js';
 import {runtimeApi} from './runtime-api.js';
 import {HttpError} from './http.js';
 import {work} from './jobs.js';
@@ -19,6 +22,9 @@ if(mode==='qr-api'&&owner!=='credentials')throw new Error('QR API requires the c
 await ready();
 if(mode==='relay')await relay();
 else if(mode==='consumer')await consume();
+else if(mode==='notice-release'){if(owner!=='serving')throw new Error('notice-release requires serving');await noticeReleaseWorker();}
+else if(mode==='delivery'){if(owner!=='delivery')throw new Error('delivery requires delivery owner');await deliveryWorker();}
+else if(mode==='notice-simulator'){if(owner!=='simulator')throw new Error('notice-simulator requires simulator');noticeSimulatorApp().listen(Number(process.env.PORT||3011),'0.0.0.0');await noticeSimulatorWorker();}
 else if(mode==='cards'||mode==='cards-urgent')await work('card',cardJob,mode==='cards-urgent'?urgentCardPriority:undefined);
 else if(mode==='allocation-verify')await work('allocate-verify',allocationVerificationJob);
 else if(mode==='allocation')await work('allocate',allocationJob);
@@ -43,6 +49,7 @@ else if(owner==='simulator'){
  if(mode==='qr-api')qrApi(app);
  else{
   runtimeApi(app);
+  if(owner==='delivery')deliveryApi(app);
   if(owner==='admissions')admissions(app);if(owner==='credentials')credentials(app);if(owner==='assessment'){assessment(app);publication(app);}if(owner==='serving')serving(app);
  }
  app.use((err:unknown,req:express.Request,res:express.Response,_next:express.NextFunction)=>{console.error(JSON.stringify({traceId:req.traceId,error:String(err)}));const status=err instanceof HttpError?err.status:err instanceof ZodError?400:500;res.status(status).json({error:status<500?String(err):'Internal error',traceId:req.traceId});});

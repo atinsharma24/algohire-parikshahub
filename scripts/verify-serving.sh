@@ -4,8 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 project=${1:-}
-if [[ ! "$project" =~ ^ph-serving-[a-z0-9][a-z0-9-]*$ ]]; then
-  echo "Usage: $0 ph-serving-<unique-run-id>" >&2
+mode=${2:-outage}
+if [[ ! "$project" =~ ^ph-serving-[a-z0-9][a-z0-9-]*$ ]] ||
+  [[ "$mode" != outage && "$mode" != notices ]] || [[ $# -gt 2 ]]; then
+  echo "Usage: $0 ph-serving-<unique-run-id> [outage|notices]" >&2
   exit 2
 fi
 
@@ -25,6 +27,13 @@ fi
 evidence_dir="$PWD/docs/evidence/serving-host/$project"
 mkdir -p "$(dirname "$evidence_dir")"
 mkdir "$evidence_dir"
+
+# Drain the log before returning, preserving the run's status if logging also fails.
+set +e
+(
+set -e
+git rev-parse HEAD | tee "$evidence_dir/git-sha.txt"
+git --no-optional-locks status --porcelain > "$evidence_dir/git-status.txt"
 cat > "$evidence_dir/compose.verify.yaml" <<'YAML'
 services:
   admissions:
@@ -37,6 +46,10 @@ services:
     ports: !reset []
   serving:
     ports: !reset []
+  delivery:
+    ports: !reset []
+  notice-simulator:
+    ports: !reset []
   web:
     ports: !reset []
 YAML
@@ -45,12 +58,12 @@ export PARIKSHAHUB_IMAGE="parikshahub-local:$project"
 compose=(docker compose --project-name "$project" -f compose.yaml -f "$evidence_dir/compose.verify.yaml")
 services=(assessment assessment-consumer assessment-relay ingest-worker score-worker normalise-worker publication-worker)
 evidence_env=(-v "$evidence_dir:/evidence" -e "SCENARIO12_PROJECT=$project" -e SCENARIO12_EVIDENCE=/evidence/scenario12-prepared.json)
-"${compose[@]}" config --quiet
-
 finish() {
-  status=$?
+  local status=$? cleanup_failed=0
   trap - EXIT
-  if ! "${compose[@]}" stop; then status=1; fi
+  if ! "${compose[@]}" logs --no-color --timestamps > "$evidence_dir/services.log" 2>&1; then cleanup_failed=1; fi
+  if ! "${compose[@]}" stop; then cleanup_failed=1; fi
+  if (( status == 0 )); then status=$cleanup_failed; fi
   printf 'Project %s stopped with data retained. Evidence directory %s\n' "$project" "$evidence_dir"
   exit "$status"
 }
@@ -58,10 +71,20 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+"${compose[@]}" config --quiet
 "${compose[@]}" up --build -d --wait --wait-timeout 240
+if [[ "$mode" == notices ]]; then
+  "${compose[@]}" run --rm --no-deps -T tools npm run scenario -- all
+  "${compose[@]}" run --rm --no-deps -T "${evidence_env[@]}" tools npm run scenario -- 12 prepare
+  "${compose[@]}" run --rm --no-deps -T tools npm run scenario -- 13
+  exit
+fi
+
 "${compose[@]}" run --rm --no-deps tools npm run check
 "${compose[@]}" run --rm --no-deps tools npm test
-"${compose[@]}" run --rm --no-deps tools npm run test:integration
+"${compose[@]}" run --rm --no-deps \
+  -e NOTICE_TEST_DATABASE_URL=postgres://delivery:local-delivery@postgres:5432/delivery \
+  tools npm run test:integration
 "${compose[@]}" run --rm --no-deps tools npm run build
 "${compose[@]}" run --rm --no-deps tools npm run scenario -- all
 
@@ -82,3 +105,9 @@ done
   -e EXPECT_SCORING_DOWN=1 -e RESULTS_URL=http://serving:3004/result \
   -e LOAD_SECONDS="${LOAD_SECONDS:-10}" -e CONCURRENCY="${CONCURRENCY:-1,10,25,50,100,200}" \
   tools npm run load | tee "$evidence_dir/scenario12-load.log"
+) 2>&1 | tee "$evidence_dir/run.log"
+statuses=("${PIPESTATUS[@]}")
+status=${statuses[0]}
+if (( status == 0 )); then status=${statuses[1]}; fi
+if ! printf '%s\n' "$status" > "$evidence_dir/exit-code.txt" && (( status == 0 )); then status=1; fi
+exit "$status"

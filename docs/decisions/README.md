@@ -23,7 +23,7 @@ Feature freeze: **6 December 2026, 20:00 IST**. Official deadline: **23:59 IST**
 | [0015](0015-reconstruction.md) | Historical reconstruction with trace and hash verification | Approved, not implemented |
 | [0016](0016-financial-obligations.md) | Financial obligations and explicit assessment rulings | Approved, not implemented |
 | [0017](0017-duplicate-capture.md) | Duplicate capture detection and compensation | Approved, not implemented |
-| [0018](0018-notifications.md) | Receipt-based notification fallback | Approved roadmap, not implemented |
+| [0018](0018-notifications.md) | Receipt-based notification fallback | Local simulator slice integrated, end-to-end host proof pending |
 | [0019](0019-credentials-authority.md) | Credentials authority, QR process and revocation fence | Scenario 5 implemented, runtime verification pending |
 | [0020](0020-cancellation.md) | Same-shift cancellation phase 1 and separate phase 2 | Approved, not implemented |
 | [0021](0021-superseding-schedules.md) | Immutable recovery after a missed publication minute | Approved, not implemented |

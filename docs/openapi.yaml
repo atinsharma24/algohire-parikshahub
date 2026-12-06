@@ -361,6 +361,46 @@ paths:
                     items: {$ref: '#/components/schemas/CandidateResult'}
         '400': {description: Selectors forbidden}
         '401': {description: Invalid candidate token}
+  /notices/receipt:
+    servers: &deliveryServers [{url: 'http://localhost:3006', description: Synthetic Delivery API}]
+    post:
+      tags: [delivery]
+      summary: Record a positive receipt with the internal simulator token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, key, deliveredAt, status]
+              properties:
+                id: {type: string, format: uuid}
+                key: {type: string, pattern: '^result-notice:[a-f0-9]{64}$'}
+                deliveredAt: {type: string, format: date-time}
+                status: {const: delivered}
+      responses:
+        '200': {description: Receipt recorded or already retained}
+        '401': {description: Invalid internal token}
+        '409': {description: Conflicting receipt identity or timestamp outside released business time}
+  /admin/notices/{revision}:
+    servers: *deliveryServers
+    get:
+      tags: [delivery]
+      summary: Admin report for confirmed and unreached candidates
+      parameters:
+        - {in: path, name: revision, required: true, schema: {type: integer, minimum: 1}}
+        - {in: query, name: cutoff, schema: {type: string, format: date-time}}
+      responses:
+        '200': {description: Audience completeness, confirmation and unreached candidates at the cutoff}
+        '404': {description: No released notice audience}
+  /admin/notice-ledger:
+    servers: *deliveryServers
+    get:
+      tags: [delivery]
+      summary: Admin operations, attempts, receipts and worker-cut evidence
+      responses:
+        '200': {description: Delivery ledger}
   /admin/state:
     get:
       summary: Admin owner-local domain snapshot for the scenario runner
@@ -400,8 +440,8 @@ paths:
               properties:
                 at: {type: [string, 'null'], format: date-time}
       responses:
-        '200': {description: Configured owner time; serving rejects backwards movement including premature unfreeze}
-        '409': {description: Serving clock would move backwards}
+        '200': {description: Configured owner time}
+        '409': {description: Serving or Delivery clock would move backwards}
 components:
   securitySchemes:
     bearerAuth:

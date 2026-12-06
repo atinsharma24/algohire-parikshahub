@@ -39,6 +39,15 @@ x-serving: &serving
     OWNER: serving
     PORT: 3004
     DATABASE_URL: postgres://serving:local-serving@postgres:5432/serving
+x-delivery: &delivery
+  <<: *app
+  environment: &delivery-env
+    <<: *env
+    OWNER: delivery
+    PORT: 3005
+    DATABASE_URL: postgres://delivery:local-delivery@postgres:5432/delivery
+    NOTICE_SIMULATOR_URL: http://notice-simulator:3011
+    NOTICE_RECEIPT_SECONDS: 60
 services:
   postgres:
     image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
@@ -156,6 +165,35 @@ services:
     <<: *serving
     environment: {<<: *serving-env, MODE: project}
     command: sh -c 'npm run migrate && npm start'
+  notice-release-worker:
+    <<: *serving
+    environment: {<<: *serving-env, MODE: notice-release}
+    command: sh -c 'npm run migrate && npm start'
+  delivery:
+    <<: *delivery
+    command: sh -c 'npm run migrate && npm start'
+    ports: ["127.0.0.1:3006:3005"]
+    healthcheck: {test: [CMD, node, -e, "fetch('http://localhost:3005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 3s, timeout: 3s, retries: 40}
+  delivery-consumer:
+    <<: *delivery
+    environment: {<<: *delivery-env, MODE: consumer}
+    command: sh -c 'npm run migrate && npm start'
+  delivery-worker:
+    <<: *delivery
+    environment: {<<: *delivery-env, MODE: delivery}
+    command: sh -c 'npm run migrate && npm start'
+  notice-simulator:
+    <<: *app
+    environment:
+      <<: *env
+      OWNER: simulator
+      MODE: notice-simulator
+      PORT: 3011
+      DATABASE_URL: postgres://simulator:local-simulator@postgres:5432/simulator
+      DELIVERY_URL: http://delivery:3005
+    command: sh -c 'npm run migrate && npm start'
+    ports: ["127.0.0.1:3011:3011"]
+    healthcheck: {test: [CMD, node, -e, "fetch('http://localhost:3011/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 3s, timeout: 3s, retries: 40}
   simulator:
     <<: *app
     environment:
@@ -172,7 +210,7 @@ services:
     profiles: [tools]
     restart: "no"
     command: npm test
-    environment: {<<: *admission-env, CREDENTIALS_URL: "http://credentials:3002", QR_URL: "http://credentials-qr:3005", ASSESSMENT_URL: "http://assessment:3003", SERVING_URL: "http://serving:3004", SERVING_DATABASE_URL: "postgres://serving:local-serving@postgres:5432/serving", ASSESSMENT_DATABASE_URL: "postgres://assessment:local-assessment@postgres:5432/assessment"}
+    environment: {<<: *admission-env, CREDENTIALS_URL: "http://credentials:3002", QR_URL: "http://credentials-qr:3005", ASSESSMENT_URL: "http://assessment:3003", DELIVERY_URL: "http://delivery:3005", NOTICE_SIMULATOR_URL: "http://notice-simulator:3011", SERVING_URL: "http://serving:3004", SERVING_DATABASE_URL: "postgres://serving:local-serving@postgres:5432/serving", ASSESSMENT_DATABASE_URL: "postgres://assessment:local-assessment@postgres:5432/assessment"}
 volumes:
   pg:
   rabbit:
