@@ -28,7 +28,8 @@ Shared `jobs` table fields: id,kind,effect_key,payload,priority,state,attempts,m
 
 | Kind | Owner | Effect identity | Recovery |
 |---|---|---|---|
-| allocate | admissions | exam-2026 | atomic allocation/run/outbox transaction |
+| allocate | admissions | allocate:request-uuid | canonical input deduplication; blocked plan or atomic full activation/outbox |
+| allocate-verify | admissions | verify:request-uuid | stored-policy recomputation; durable evidence and terminal done/dead |
 | card | credentials | candidate:version | immutable attempt-specific S3 object; fenced active pointer |
 | ingest | assessment | logical sheet | verify stored digest; ready answers or quarantine/alert |
 | score | assessment | workflow:sheet | immutable unique score and job completion transaction |

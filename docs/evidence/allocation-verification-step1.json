@@ -1,0 +1,44 @@
+{
+  "allocationVerification": true,
+  "good": {
+    "id": "3d740b88-63b3-4d5c-bec8-ed24b36e92fe",
+    "job_id": "8b22b91f-8437-4e70-8926-656b880cf02c",
+    "run_id": "149af1fd-5e98-41a1-acab-56e18d7376f0",
+    "input_hash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+    "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+    "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+    "stored_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+    "table_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+    "matches": true,
+    "error": null,
+    "created_at": "2026-12-06T08:52:13.818Z",
+    "state": "done"
+  },
+  "bad": {
+    "id": "dc1c6842-6a14-478e-8cad-c91cfa02767e",
+    "job_id": "3506656c-6e50-4b3e-a75a-f8e151266132",
+    "run_id": "149af1fd-5e98-41a1-acab-56e18d7376f0",
+    "input_hash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+    "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+    "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+    "stored_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+    "table_hash": "e7fd5a3e9f2949e8834fba9a587ce9cd9cd54d75ec3659fcc0850ffac3046d1b",
+    "matches": false,
+    "error": null,
+    "created_at": "2026-12-06T08:52:13.822Z",
+    "state": "dead"
+  },
+  "baseline": "7a614c5",
+  "unit": {
+    "tests": 13,
+    "pass": 13,
+    "fail": 0
+  },
+  "native": {
+    "tests": 5,
+    "pass": 5,
+    "fail": 0
+  },
+  "docker": false,
+  "broker": false
+}

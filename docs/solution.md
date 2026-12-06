@@ -52,13 +52,13 @@ Only owner-local SQL is used. One shared image has explicit owner/mode configura
 
 ## Decisions
 
-### Allocation policy `complete-canonical-augment-v1`
+### Allocation policy `complete-canonical-augment-v2` (stored v1 preserved)
 
-A complete compatible allocation takes precedence over preference satisfaction. Candidates enter in application timestamp then bytewise stable ID order. Each candidate's district choices are visited in preference order; within a district, seats with fewer capabilities come first, then stable slot ID. Breadth-first augmenting paths seek a free bucket before moving an earlier placement. If all preferred buckets are full, a path can move earlier candidates to other compatible preferences to fit the complete cohort. Members of each final capability bucket receive its sorted concrete slots in application order.
+A complete compatible allocation takes precedence over preference satisfaction. Candidates enter in application timestamp then stable ID order. Each candidate's district choices are visited in preference order; within a district, seats with fewer capabilities come first, then stable slot ID. Breadth-first augmenting paths seek a free bucket before moving an earlier placement. If all preferred buckets are full, a path can move earlier candidates to other compatible preferences to fit the complete cohort. Full-bucket occupants are traversed latest-applicant first in v2; stored v1 runs keep their original insertion-order policy. Members of each final capability bucket receive its sorted concrete slots in application order.
 
 This is deterministic maximum-cardinality matching, **not a claim of globally optimal preference counts or lexicographically optimal individual preferences**. Earlier placement can change when necessary for completeness. The fairness compromise is explicit; simple constrained-first greedy was rejected because it can reject a feasible cohort. The implementation uses district/capability buckets to avoid a candidate-by-seat edge matrix. Adversarial augmenting paths can still be expensive; full 900k performance is unverified.
 
-Every slot represents one candidate seat and, when flagged, an already-reserved scribe resource. Capacity is per explicit centre/shift slot, never inferred from the brief's ambiguous shift/day totals. Insufficient compatible capacity fails the whole job with no active partial allocation. One frozen exam cohort is supported; later eligibility changes and cancellation require a new designed workflow. Paid and explicitly waived candidates qualify. Run input/output hashes are stored. Database uniqueness guards capacity even if planning has a defect.
+Every slot represents one candidate seat and, when flagged, an already-reserved scribe resource. Capacity is per explicit centre/shift slot, never inferred from the brief's ambiguous shift/day totals. Insufficient compatible capacity stages a blocked plan and district/capability shortage report, completes the job without retries, and writes no active partial allocation. Added capacity permits a new canonical input version. One frozen exam cohort is supported; later eligibility changes and cancellation require a new designed workflow. Paid and explicitly waived candidates qualify. Run input/output hashes are stored; a distinct durable verification job recomputes both input orders and compares stored output with actual assignments. See [allocation ADRs and validation](allocation-decisions.md). Database uniqueness guards capacity even if planning has a defect.
 
 ### Durable jobs and events
 
@@ -105,7 +105,7 @@ Drizzle typed schema/query APIs are used for payment reads. Complex transactiona
 | Scenario | State |
 |---|---|
 | 1 timeout/duplicate/late payment | Implemented; unit HTTP test passes; live runner pending |
-| 2 deterministic compatible allocation | 1,000 independent exhaustive tiny oracles and randomized retry/reorder tests pass; live DB runner pending |
+| 2 deterministic compatible allocation | Native SQL/HTTP/verification-worker pass and tamper-failure proof; 2,000 v1 equivalence fixtures plus exhaustive oracles; full Docker/broker/900k runner pending |
 | 3 centre cancellation | Not implemented |
 | 4 card worker killed after upload | Implemented synchronized SIGKILL/lease recovery runner; live pending |
 | 5 photo update urgency | Not implemented; version/priority foundations exist |

@@ -24,9 +24,11 @@ async function pay(){
 async function allocate(){
  await request(admissions,'/allocate','local-admin',{});
  const state=await until(()=>request(admissions,'/admin/state'),s=>s.allocations.length===12,'allocation');
- const again=await request(admissions,'/allocate','local-admin',{});assert.deepEqual((await request(admissions,'/admin/state')).allocations,state.allocations);assert.equal(new Set(state.allocations.map((a:any)=>a.seat_id)).size,12);
+ const again=await request(admissions,'/allocate/verify','local-admin',{});assert.ok(again.jobId);
+ const checked=await until(()=>request(admissions,'/admin/state'),s=>s.verifications.some((v:any)=>v.job_id===again.jobId),'allocation verification');
+ const verification=checked.verifications.find((v:any)=>v.job_id===again.jobId);assert.equal(verification.matches,true);assert.deepEqual(checked.allocations,state.allocations);assert.equal(new Set(state.allocations.map((a:any)=>a.seat_id)).size,12);
  await until(()=>request(assessment,'/admin/state'),s=>s.roster.length===12&&s.manifests.length===1,'roster event delivery');
- return {allocated:state.allocations.length,inputHash:state.runs[0].input_hash,outputHash:state.runs[0].output_hash,rerunJob:again.jobId};
+ return {allocated:state.allocations.length,inputHash:state.runs[0].input_hash,outputHash:state.runs[0].output_hash,verification};
 }
 async function cards(){
  const state=await until(()=>request(credentials,'/admin/state'),s=>s.length===12&&s.every((c:any)=>c.state==='ready'),'card lease recovery');

@@ -68,9 +68,15 @@ paths:
   /allocate:
     post:
       tags: [admissions]
-      summary: Admin requests one durable frozen-cohort allocation job
+      summary: Admin requests a distinct allocation job; blocked inputs may gain capacity
       responses:
-        '202': {description: Job ID or null for idempotent repeat}
+        '202': {description: Distinct job ID; identical blocked input creates no additional run}
+  /allocate/verify:
+    post:
+      tags: [admissions]
+      summary: Admin enqueues distinct recomputation against stored policy and live assignments
+      responses:
+        '202': {description: Job ID; inspect admin state verifications for durable matches and hashes}
   /card:
     get:
       tags: [credentials]

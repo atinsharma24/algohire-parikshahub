@@ -48,7 +48,7 @@ docker compose stop score-worker
 docker compose start score-worker
 ```
 
-`GET /admin/jobs` shows pending/running/done/dead jobs, attempts, traces, fences, faults and alerts for that owner. `GET /admin/state` exports owner-local scenario evidence. Bulk allocation atomically activates one cohort; cancellation and incremental allocation are not implemented.
+`GET /admin/jobs` shows pending/running/done/dead jobs, attempts, traces, fences, faults and alerts for that owner. `GET /admin/state` exports owner-local scenario evidence. Bulk allocation stages infeasible plans without active partial assignments and atomically activates one complete cohort after capacity is sufficient. `POST /allocate/verify` creates a distinct verification job; inspect `verifications` in admin state. Run `MODE=allocation-verify` (Compose includes the worker). Cancellation and incremental active-cohort allocation are not implemented. See [allocation decisions and exact validation](docs/allocation-decisions.md).
 
 ## Documents
 

@@ -1,3 +1,24 @@
+## 2026-12-06 isolated allocation branch update
+
+Baseline `7a614c5`, branch `feature/minimum-allocation`. Added distinct durable
+verification with real recomputation and tamper failure evidence, v1-equivalent
+free-first scanning, explicit latest-first v2 with stored-v1 preservation, and staged
+blocked plans with shortage witnesses and recovery after added capacity.
+
+Final `npm run check`: exit 0. `npm test`: tests 18, pass 18, fail 0, skipped 0.
+`node --import tsx scripts/native-verify.ts`: tests 7, pass 7, fail 0, skipped 0;
+`nativeIntegrationPassed:true`, `containers:false`, `brokerTested:false`.
+HTTP verification runs through a real worker against fresh native PostgreSQL.
+Stored-output tampering, table tampering and changed input all fail durably; blocked
+plans write no active allocations/events. 2,000 v1 reference fixtures and independent
+exhaustive matching oracles pass. Full Docker/broker and 900k scenario 2 remain
+unverified on this branch. Cancellation is future Strong work, not implemented.
+
+See [allocation ADRs and handoff](docs/allocation-decisions.md) and
+[recorded evidence](docs/evidence/allocation-final.json). No commit: sandbox denied
+Git's linked worktree index lock outside this workspace. Original checkout and
+Docker services were not modified. Earlier checkpoint entries below are historical.
+
 # Active implementation checkpoint — 5 December 2026
 
 Candidate authorized implementation; one writer; zero incremental expenditure. Feature freeze target 6 December 14:00 IST; official deadline 23:59 IST. No deadline guarantee.

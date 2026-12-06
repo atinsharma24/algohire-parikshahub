@@ -84,6 +84,10 @@ services:
     <<: *admissions
     environment: {<<: *admission-env, MODE: allocation}
     command: sh -c 'npm run migrate && npm start'
+  allocation-verification-worker:
+    <<: *admissions
+    environment: {<<: *admission-env, MODE: allocation-verify}
+    command: sh -c 'npm run migrate && npm start'
   admissions-consumer:
     <<: *admissions
     environment: {<<: *admission-env, MODE: consumer}

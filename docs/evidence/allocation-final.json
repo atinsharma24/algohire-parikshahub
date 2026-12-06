@@ -1,0 +1,144 @@
+{
+  "baseline": "7a614c5",
+  "branch": "feature/minimum-allocation",
+  "commitsCreated": false,
+  "typecheck": {
+    "command": "npm run check",
+    "exit": 0
+  },
+  "unit": {
+    "command": "npm test",
+    "tests": 18,
+    "pass": 18,
+    "fail": 0,
+    "skipped": 0
+  },
+  "native": {
+    "command": "node --import tsx scripts/native-verify.ts",
+    "tests": 7,
+    "pass": 7,
+    "fail": 0,
+    "skipped": 0,
+    "realVerificationWorker": true,
+    "containers": false,
+    "brokerTested": false
+  },
+  "verification": {
+    "allocationVerification": true,
+    "good": {
+      "id": "0f2916f4-f1aa-4bad-8fdf-3aa269cae136",
+      "job_id": "0052a294-941c-4f89-b94a-5d7c7f14bc2d",
+      "run_id": "3d80f341-85b5-4781-bb9d-bd4edaec3611",
+      "input_hash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+      "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+      "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+      "stored_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+      "table_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+      "matches": true,
+      "error": null,
+      "created_at": "2026-12-06T08:58:49.889Z",
+      "state": "done"
+    },
+    "bad": {
+      "id": "d508d2df-ad76-443a-ace0-4ae824ca8b91",
+      "job_id": "1eca7ae6-e876-4cfa-955f-a053a4d3a7f4",
+      "run_id": "3d80f341-85b5-4781-bb9d-bd4edaec3611",
+      "input_hash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+      "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+      "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+      "stored_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+      "table_hash": "e7fd5a3e9f2949e8834fba9a587ce9cd9cd54d75ec3659fcc0850ffac3046d1b",
+      "matches": false,
+      "error": null,
+      "created_at": "2026-12-06T08:58:50.097Z",
+      "state": "dead"
+    }
+  },
+  "negativeChecks": {
+    "additionalVerificationFailures": {
+      "badStoredHash": {
+        "id": "7387d1e2-703d-4d72-ac2c-d3e4ff1973fa",
+        "job_id": "122a7866-8f11-41d2-b2e8-d680de8246fd",
+        "run_id": "3d80f341-85b5-4781-bb9d-bd4edaec3611",
+        "input_hash": "93e5c5717eec1cc9a6c1b7a90311641543489e5d53d756d818d22036a8772ac2",
+        "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "stored_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "table_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "matches": false,
+        "error": null,
+        "created_at": "2026-12-06T08:58:50.520Z",
+        "state": "dead"
+      },
+      "changedInput": {
+        "id": "1559c85c-bbde-4475-afbc-87837b4d9b3c",
+        "job_id": "7fef8f27-d890-43a3-a7ab-15949eabe646",
+        "run_id": "3d80f341-85b5-4781-bb9d-bd4edaec3611",
+        "input_hash": "7f80128dfb7d83f0bc83d6e38ef017027e8ef65f05cd9063f196aa22f6483d9a",
+        "recomputed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "reversed_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "stored_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "table_hash": "427726beaaa1c34ebb98769eead259fc51334c4f778997c8bb57a75305ffffad",
+        "matches": false,
+        "error": null,
+        "created_at": "2026-12-06T08:58:50.738Z",
+        "state": "dead"
+      }
+    }
+  },
+  "blockedRecovery": {
+    "blockedPlan": true,
+    "blocked": {
+      "stats": {
+        "placed": 1,
+        "eligible": 2,
+        "unplaced": 1
+      },
+      "unplaced": [
+        {
+          "id": "demo-2",
+          "ground": false,
+          "scribe": true,
+          "appliedAt": "2026-12-01T00:02:00.000Z",
+          "preferences": [
+            "short",
+            "short",
+            "short"
+          ]
+        }
+      ],
+      "certificates": [
+        {
+          "demand": 2,
+          "buckets": [
+            {
+              "ground": false,
+              "scribe": true,
+              "capacity": 1,
+              "district": "short"
+            }
+          ],
+          "capacity": 1,
+          "candidateIds": [
+            "demo-1",
+            "demo-2"
+          ],
+          "shortageAtLeast": 1
+        }
+      ]
+    },
+    "newInputActive": true
+  },
+  "policyGates": {
+    "v1ReferenceSeededContendedFixtures": 2000,
+    "v2ReorderFixtures": 2000,
+    "exhaustiveFeasibilityFixtures": 1000,
+    "exhaustiveMaximumAndWitnessFixturesPerPolicy": 1000,
+    "persistedV1DifferentFromV2NativeFixture": true
+  },
+  "unverified": [
+    "Docker/broker full scenario suite",
+    "900k throughput and activation",
+    "cancellation (future only)"
+  ]
+}
