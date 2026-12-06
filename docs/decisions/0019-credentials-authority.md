@@ -1,6 +1,6 @@
 # ADR 0019: Credentials authority, QR process and revocation fence
 
-**Scenario 5 and administrator recovery implemented. Native integration passed; Compose/broker verification pending.** Recorded 6 December 2026.
+**Scenario 5 and administrator recovery implemented.** Scenario 5 host PASS on `04243b7`. Administrator recovery native PASS. Updated 6 December 2026.
 
 ## Context
 
@@ -39,6 +39,8 @@ Scenario 5 and the online card portion of invariant 8. Scenario 3 can use the sa
 ## Validation evidence
 
 In a fresh running Compose project, `docker compose run --rm tools npm run scenario -- 5` establishes the original cards, then checks immediate QR revocation through both APIs, a stable request receipt, a new authenticated PDF, priority 0 and 11 unchanged cards. The native command `node --import tsx scripts/native-verify.ts` uses a fresh PostgreSQL cluster and private local S3. Its Credentials test adds acceptance rollback, a paused cache hit, the reserved worker with a queued bulk backlog, upload before SIGKILL, lease recovery, stale generation completion and the reprint transition. It also exhausts actual job attempts for both initial generation and photo reissue, recovers through the administrator HTTP endpoint, and checks missing/invalid/candidate-token rejection, invalid keys, concurrent duplicate recovery, retained photo/seat counters, withdrawal rejection and old QR invalidity on both APIs. The cache test uses a Redis double to pause a hit deterministically. See the evidence ledger for executed results.
+
+On `04243b7`, a fresh-project scenario 5 produced a new version 2 card at priority 0 and left 11 cards unchanged, with reissue in 392 ms. Administrator recovery passed the native suite with 19 integration tests. The `e50cd50` portless regression passed with the isolated Credentials test skipped. The separate card benchmark covered authenticated status and digest-verified downloads. Compose administrator recovery and the stale-cache race against real Redis remain unverified. [Scenario 5 evidence](../evidence/strong-scenario-gates.json) · [Native recovery evidence](../evidence/card-recovery.json) · [Card benchmark evidence](../evidence/card-load-host-verified.json)
 
 The photo storage regression cases in the Credentials test require the same isolated PostgreSQL and S3 setup. They check stored keys and bytes, concurrent replays, a fresh key for an unchanged digest, competing photo changes, a request waiting behind withdrawal, and rollback at commit after an upload.
 

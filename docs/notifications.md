@@ -1,6 +1,6 @@
 # Local result notification slice
 
-The delivery owner implements SMS-first receipt fallback for synthetic result notices. Scenario 13 awaits host execution. The local simulator accepts fixture candidate references and a fixed generic result-available template. The simulator retains one provider effect for each candidate, result revision and channel. Its operation key includes the fixed `exam-2026` namespace. Supporting another exam requires adding exam identity throughout the result and notice contracts.
+The delivery owner implements SMS-first receipt fallback for synthetic result notices. Scenario 13 **passed live** on `453b594` with 12 candidates (see [Live result](#live-result-453b594)). The local simulator accepts fixture candidate references and a fixed generic result-available template. The simulator retains one provider effect for each candidate, result revision and channel. Its operation key includes the fixed `exam-2026` namespace. Supporting another exam requires adding exam identity throughout the result and notice contracts.
 
 ## Release and durability
 
@@ -77,4 +77,23 @@ Shared edits are confined to `compose.yaml`, `infra/init.sql`, `package.json`, `
 
 Preserve the notification owner, modes, broker binding and `ResultNoticeDue` handler when combining changes to main/broker. Serving's release sweep must use any updated superseding-schedule visibility predicate introduced by the integration branch. This base has immutable fixed schedules. A future withdrawal or replacement schedule needs the same gating in both lookup and notice sweep.
 
-The scenario 12 outage driver runs the isolated PostgreSQL notification suite in fresh schemas under the delivery role. An earlier notification-branch host run passed all six PostgreSQL checks, then stopped at the scenario 12 project-name guard before scenario 13 could run. Fresh integrated broker and HTTP proof remains pending.
+The scenario 12 outage driver runs the isolated PostgreSQL notification suite in fresh schemas under the delivery role. An earlier notification-branch host run passed all six PostgreSQL checks, then stopped at the scenario 12 project-name guard before scenario 13 could run. This is a historical result.
+
+## Live result (`453b594`)
+
+`./scripts/verify-notices.sh` in fresh project `ph-serving-release-n13-1830` exited 0. Baseline scenarios 1/2/4/7/10/11 passed. Scenario 12 ran its **preparation phase only**: revision 1, 12 rows, publish at 13:05Z. Scenario 13 (`notice12-v1`) results:
+
+| Measure | Value |
+|---|---|
+| Candidates / SMS accepted | 12 / 12 |
+| Seeded silent SMS drops | 1 (forced) |
+| WhatsApp accepted (fallback) | 2 |
+| Provider deliveries | 13 |
+| Confirmed at cutoff / final | 10 / 12 |
+| Unreached | none |
+| Same-channel duplicates | 0 |
+| Cross-channel overlap | 1 (`demo-2`) |
+| Real lease reclaim | yes |
+| Elapsed | 120 business s, 17.8 wall s |
+
+Raw `run.log`, `services.log` and the prepared revision stay local. Their SHA-256 hashes are in the sanitized notification record. Scenario 13’s live pass remains on `453b594`, where scenario 12 reached preparation only. The separate `e50cd50` portless regression passed the scenario 12 outage and result load. The exact 2% rate and the rolling cap come from the separate 200-recipient core fixture. SMS-first needs about 150 minutes for 900,000, and adaptive overflow and a production-scale notification SLA remain open. [Notification evidence](evidence/notification-host-verified.json) · [Final regression evidence](evidence/final-host-verified.json)

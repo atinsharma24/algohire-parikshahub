@@ -43,6 +43,6 @@ Scenario 2 must record a non-null verification job and matches:true; altered tab
 
 ## Validation evidence
 
-`src/admissions.ts`, `scripts/scenario.ts`, admissions/0004, `tests/integration/allocation.test.ts`; prior native real-worker tests pass each tamper check and restoration; stored v1 fixture differs from v2. Host rerun after integration remains pending.
+`src/admissions.ts`, `scripts/scenario.ts`, admissions/0004 and `tests/integration/allocation.test.ts` cover this path. Earlier native real-worker tests pass each tamper check and restoration. The stored v1 fixture differs from v2. Integrated host runs on `2163c7c`, `453b594` and `e50cd50` recorded a verification job with `matches:true`. The final run skipped the three isolated Allocation integration tests. Activation at 900,000 candidates remains unmeasured. [Validation ledger](validation.md)
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

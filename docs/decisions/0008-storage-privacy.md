@@ -20,10 +20,10 @@ Orphans are acceptable; no automatic deletion policy. Local emulator and fixed t
 
 ## Scenario and invariant
 
-Invariant 10, card access in scenario 6; production all-role privacy review and release load remain pending.
+Invariant 10, card access in scenario 6. The `e50cd50` card benchmark passed authenticated status and PDF download stages, including PDF digest checks. Production all-role privacy review remains pending. [Card benchmark evidence](../evidence/card-load-host-verified.json)
 
 ## Validation evidence
 
-`src/storage.ts`, `src/cache.ts`, `src/cards.ts`, `scripts/object-store.cjs`, `tests/storage.test.ts`; prior signed roundtrip and unsigned/forged/wrong-secret negative tests. No new network tests passed in this sandbox.
+`src/storage.ts`, `src/cache.ts`, `src/cards.ts`, `scripts/object-store.cjs`, `tests/storage.test.ts`; prior signed roundtrip and unsigned/forged/wrong-secret negative tests. Later host suites exercised private S3 through card, scan and publication scenarios.
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

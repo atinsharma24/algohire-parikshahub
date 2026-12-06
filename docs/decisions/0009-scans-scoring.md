@@ -16,7 +16,7 @@ Deduplicating only filenames/hubs loses cross-hub identity. Count-only completio
 
 ## Consequences
 
-PGM extraction is a simulator, not OMR. Quarantine blocks the required-sheet barrier while unrelated work continues. Current freeze rejects a previously missing sheet once any workflow exists; missing score jobs exhaust retries. Late-sheet and attendance repair remain roadmap ADR 0022. Row triggers alone do not protect TRUNCATE by an owner.
+PGM extraction is a simulator, not OMR. Quarantine blocks the required-sheet barrier while unrelated work continues. Late first captures of expected sheets are accepted after freeze, and missing score jobs defer without consuming retries (ADR 0022). Attendance finality remains roadmap. Row triggers alone do not protect TRUNCATE by an owner.
 
 ## Scenario and invariant
 
@@ -24,6 +24,6 @@ Scenarios 7/10/11/16; invariants 4–6 within the supported upload-before-workfl
 
 ## Validation evidence
 
-`src/assessment.ts`, `src/scoring.ts`, assessment/0003 and 0004, `tests/scoring.test.ts`, `scripts/scenario.ts`; historical host scenarios 7/10/11 pass. Mid-body abort and scenario 16 live proof remain pending.
+`src/assessment.ts`, `src/scoring.ts`, assessment/0003 and 0004, `tests/scoring.test.ts` and `scripts/scenario.ts` cover this flow. Scenarios 7, 10 and 11 passed on `e50cd50`. Scenario 7 aborts after 30 of 60 bytes, then checks a 422 short body and retries the whole image. Scenario 16 passed on `04243b7` with one quarantined sheet, 11 scored and the workflow blocked. [Final host evidence](../evidence/final-host-verified.json) · [Separate scenario gates](../evidence/strong-scenario-gates.json)
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

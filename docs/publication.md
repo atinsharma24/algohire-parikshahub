@@ -1,6 +1,6 @@
 # Independent result publication
 
-The serving owner is integrated with allocation v2 and the answer-key fixture rollback fix. The latest-key publication guard is unchanged. The earlier host attempt returned HTTP 409 after an immutability test committed a higher key than the completed v2 workflow. It stopped before staging and never reached scoring shutdown or load. [Historical serving manifest](evidence/serving-local-verification.json) · [Validation ledger](decisions/validation.md)
+The serving owner is integrated with allocation v2 and the answer-key fixture rollback fix. The latest-key publication guard is unchanged. An early host attempt returned HTTP 409 after an immutability test committed a higher key than the completed v2 workflow; that is now historical. A fresh project on `2163c7c` then passed timed release, the assessment outage and zero-error load (see [Current verification](#current-verification)). [Historical serving manifest](evidence/serving-local-verification.json) · [Validation ledger](decisions/validation.md)
 
 ## Data and release boundary
 
@@ -47,4 +47,8 @@ The separate additive provisioning script `infra/add-serving.sql` exists for ret
 
 ## Current verification
 
-Typecheck, web build, the 18 socket-free unit tests, shell syntax and static isolated Compose configuration passed. The full unit run completed 18 passes and three loopback-listener failures. The isolated native harness hit the same sandbox restriction before startup. The latest-key negative fixture and the retained immutability regression are included in the host suite. Broker projection, host release and outage behavior, and actual `/result` load await the authorized run. [Validation ledger](decisions/validation.md)
+**Host-verified on `e50cd50`** (`ph-serving-final-outage-1841`, exit 0). After the test suites, build and baseline scenarios passed, scenario 12 staged 12 rows, stopped seven Assessment processes, and passed 24 published-lookup assertions at T and T+60s. Six 10-second `/result` stages at concurrency 1–200 served 421,701 successful requests with zero errors. The highest measured rate was 8,936 successful requests/s at concurrency 200, with p95 of 35.72 ms. Each snapshot is capped at 10,000 rows, and the load used 12 warm synthetic rows on one shared local host. [Host evidence](evidence/final-host-verified.json) · [Per-stage results](decisions/validation.md#host-load-results)
+
+The earlier `2163c7c` host run also passed the outage and load checks, reaching 7,833 successful requests/s with zero errors and a highest p95 of 63 ms. On `453b594`, the notification driver ran only scenario 12 preparation before scenario 13. [Earlier outage evidence](evidence/serving-host-verified.json) · [Notification evidence](evidence/notification-host-verified.json)
+
+Earlier sandbox-only results (18 socket-free tests; loopback listener failures) are historical. [Validation ledger](decisions/validation.md)

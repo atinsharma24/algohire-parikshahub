@@ -1,4 +1,17 @@
-# Card recovery fix — 6 December 2026
+# Release documentation — 6 December 2026 (current)
+
+Branch `docs/final-release-dec6` from `e50cd50`. Feature freeze **20:00 IST**, deadline **23:59 IST**. This section supersedes the statuses in the sections below, which are kept as history.
+
+- **Scenario 13 live PASS** on `453b594` (`ph-serving-release-n13-1830`, exit 0). Baseline scenarios 1/2/4/7/10/11 passed; scenario 2 recorded `matches:true`. Scenario 12 ran only its **preparation** phase. Notice results: 12 candidates, 12 SMS accepts, one forced silent drop, 2 WhatsApp fallbacks, 13 provider deliveries. Ten candidates were confirmed at the cutoff and 12 at the end, with none unreached. There were 0 same-channel duplicates and 1 cross-channel overlap (`demo-2`). A real lease reclaim occurred. [Evidence and log hashes](docs/evidence/notification-host-verified.json)
+- **Host PASS on `e50cd50a434afd4989f0ab3169d33441f56bf3c1`.** Fresh portless project exited 0. Typecheck, 52/52 unit tests, 24/28 integration tests (three isolated Allocation skips and one isolated Credentials skip), build and scenarios 1/2/4/7/10/11 passed. Scenario 12 stopped seven Assessment processes and passed 24 assertions. Six 10-second result stages served 421,701 successful requests with zero errors. [Sanitized regression evidence](docs/evidence/final-host-verified.json)
+- **Card load PASS on `e50cd50`.** Exit 0, 425,966 successes and zero errors across ten status and PDF stages. PDF digests were checked for 12 warm synthetic candidates. [Sanitized card evidence](docs/evidence/card-load-host-verified.json)
+- **Coverage across checkpoints.** 5/5 Minimum (1, 2, 4, 7, 10) and 5/7 extra Strong (5, 11, 12, 13, 16). Scenario 5 and 16 gates passed on `04243b7`. Scenario 7 also passed on that checkpoint. Scenarios 3 and 9 and Outstanding work remain outside release scope. [Earlier scenario gates](docs/evidence/strong-scenario-gates.json) · [Scenario matrix](docs/solution.md#scenario-status)
+- **UI-only follow-up `da75601`.** Typecheck, build and 21/21 focused tests passed. Atin reported live desktop Chrome passes for candidate switching, QR clearing, navigation, pending state and the admin overview. Favicon 404 was cosmetic. The later full regression on `da75601` passed (54 unit, 24 integration, four skips, 409,333 successful result requests, zero errors). Native isolated verification passed 20 tests. [Evidence](docs/evidence/latest-host-verified.json). Subsequent UI polish `f85f3fd` passed 22 focused tests, typecheck and build; see [UI evidence](docs/evidence/frontend-polish.json). Populated browser flows and final polish browser recheck remain unverified. [Validation ledger](docs/decisions/validation.md)
+- **Handoff.** The walkthrough video is pending. Deployment is waived. Keep the submission repository private until Atin explicitly consents to publication. Snapshot cap is 10,000 rows, and 900,000-candidate production capacity remains unverified. [One-command start](README.md#one-command-start) · [Operational limits](docs/operations.md)
+
+---
+
+# Card recovery fix — 6 December 2026 (historical)
 
 Current branch: `fix/card-recovery`. Added administrator `POST /admin/cards/:candidateId/reprint` with UUID idempotency keys, using the existing owner transaction. Exhausted generation retries recover from the latest stored photo/seat without resetting old jobs. Urgent priority, duplicate receipts, generation/lease fencing and withdrawn-seat restrictions are preserved.
 
@@ -8,7 +21,7 @@ Supervisor still needs a fresh isolated Compose scenario 5 and combined regressi
 
 ---
 
-# Serving integration — 6 December 2026
+# Serving integration — 6 December 2026 (historical; later host runs passed scenario 12, see top)
 
 Branch `feature/serving-results`, based on `0defe1d`. Feature freeze **20:00 IST** and official deadline **23:59 IST**. Later sections record earlier work.
 

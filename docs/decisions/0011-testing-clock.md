@@ -1,6 +1,6 @@
 # ADR 0011: Test isolation, operational time and evidence scope
 
-Status: **Immutability fix implemented; database rerun blocked by sandbox**. Recorded 6 December 2026.
+Status: **Implemented; host suites then scenario 12 passed in one fresh project**. Recorded 6 December 2026; status updated for the `e50cd50` release.
 
 ## Context
 
@@ -24,6 +24,6 @@ Protects scenario 12 prerequisites and immutability negative controls. Scenarios
 
 ## Validation evidence
 
-`tests/integration/immutability.test.ts`, `tests/integration/runtime.test.ts`, `src/runtime-api.ts`, `src/jobs.ts`, `scripts/native-verify.ts`. The current native harness hit listen EPERM before database startup. The integration suite retains the second-connection rollback check and adds a separate test that an unscored newer key blocks publication. Both need runtime verification in the combined source.
+`tests/integration/immutability.test.ts`, `tests/integration/runtime.test.ts`, `src/runtime-api.ts`, `src/jobs.ts`, `scripts/native-verify.ts`. The integration suite retains the second-connection rollback check and adds a separate test that an unscored newer key blocks publication. After an earlier sandbox listener failure, the `2163c7c` host run passed 7 integration tests with 3 skips before scenario 12 preparation. The `e50cd50` host run passed 24/28 integration tests with 4 skips and completed scenario 12 preparation, outage checks and load in the same project. [Earlier host evidence](../evidence/serving-host-verified.json) · [Final host evidence](../evidence/final-host-verified.json)
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

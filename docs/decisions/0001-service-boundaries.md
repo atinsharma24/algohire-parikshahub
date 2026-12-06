@@ -16,7 +16,7 @@ A shared database would permit cross-owner coupling. A service per worker would 
 
 ## Consequences
 
-Broker-delivered facts replace cross-database reads. One local database server/host remains a shared failure domain. Serving answers eligible reads from its own database during an assessment outage. Scenario 12 host proof remains pending. [Timed result serving](0010-publication-extension.md)
+Broker-delivered facts replace cross-database reads. One local database server and host remain a shared failure domain. Serving answers eligible reads from its own database during an Assessment outage. Host runs on `2163c7c` and `e50cd50` verified this with seven Assessment processes stopped. [Timed result serving](0010-publication-extension.md)
 
 ## Scenario and invariant
 
@@ -24,6 +24,6 @@ Minimum event-driven pipeline; owner isolation supports invariant 10, but fixed 
 
 ## Validation evidence
 
-`src/db.ts`, `src/main.ts`, `src/schema.ts`, `src/migrate.ts`, `infra/init.sql`, `compose.yaml`; historical host baseline and native owner-connect negative test in the ledger.
+`src/db.ts`, `src/main.ts`, `src/schema.ts`, `src/migrate.ts`, `infra/init.sql`, `compose.yaml`; historical host baseline and native owner-connect negative test in the ledger. Separate owner databases for Serving and Delivery ran in the host proofs for scenario 12 ([evidence](../evidence/serving-host-verified.json)) and scenario 13 ([evidence](../evidence/notification-host-verified.json)).
 
 [Decision index](README.md) · [Evidence ledger](validation.md)

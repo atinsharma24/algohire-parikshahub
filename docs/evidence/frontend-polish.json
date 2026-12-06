@@ -1,0 +1,13 @@
+{
+  "testedCommit": "f85f3fd65cba64dc4722990e314b2ed8bcd68e7f",
+  "check": "passed",
+  "build": "passed",
+  "focusedPassed": 22,
+  "focusedFailed": 0,
+  "focusedLogSha256": "9f3d5412657f9cf8b1af8c33bc8a2d63ef7105cd587aa153580b6eef8cf5c0c8",
+  "previousBrowserQA": "Candidate-provided Codex report on da75601: desktop and 320/390px mobile, identity and QR reset, keyboard, loading, offline and retry, invalid staff token and manifest, missing session, empty delivery. No uncaught application exception observed. Four minor findings addressed in f85f3fd.",
+  "limits": [
+    "latest polish not yet browser reverified",
+    "populated and mutating browser flows untested"
+  ]
+}
